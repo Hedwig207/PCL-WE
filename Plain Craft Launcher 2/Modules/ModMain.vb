@@ -29,7 +29,7 @@ Public Module ModMain
     ''' 在窗口左下角弹出提示文本。
     ''' </summary>
     Public Sub Hint(Text As String, Optional Type As HintType = HintType.Blue, Optional Log As Boolean = True)
-        HintWaiting.Enqueue(New HintMessage With {.Text = If(Text, ""), .Type = Type, .Log = Log})
+        HintWaiting.Enqueue(New HintMessage With {.Text = LangTr(If(Text, "")), .Type = Type, .Log = Log})
     End Sub
 
     Private Sub HintTick()
@@ -229,10 +229,13 @@ EndHint:
     ''' <param name="Button2Action">点击第二个按钮将执行该方法，不关闭弹窗。</param>
     ''' <param name="Button3Action">点击第三个按钮将执行该方法，不关闭弹窗。</param>
     ''' <param name="IsWarn">是否为警告弹窗，若为 True，弹窗配色和背景会变为红色。</param>
-    Public Function MyMsgBox(Caption As String, Optional Title As String = "提示",
-                             Optional Button1 As String = "确定", Optional Button2 As String = "", Optional Button3 As String = "",
+    Public Function MyMsgBox(Caption As String, Optional Title As String = Nothing,
+                             Optional Button1 As String = Nothing, Optional Button2 As String = "", Optional Button3 As String = "",
                              Optional IsWarn As Boolean = False, Optional IsBlue As Boolean = False, Optional HighLight As Boolean = True, Optional ForceWait As Boolean = False,
                              Optional Button1Action As Action = Nothing, Optional Button2Action As Action = Nothing, Optional Button3Action As Action = Nothing) As Integer
+        '未指定标题与按钮时使用当前语言的通用文本
+        If Title Is Nothing Then Title = LangText("Common.Tip", "提示")
+        If Button1 Is Nothing Then Button1 = LangText("Common.OK", "确定")
         '将弹窗列入队列
         Dim Converter As New MyMsgBoxConverter With {.Type = MyMsgBoxType.Text, .Button1 = Button1, .Button2 = Button2, .Button3 = Button3, .Text = Caption, .IsWarn = IsWarn, .IsBlue = IsBlue, .Title = Title, .HighLight = HighLight, .ForceWait = True, .Button1Action = Button1Action, .Button2Action = Button2Action, .Button3Action = Button3Action}
         If Button2.Length > 0 OrElse ForceWait Then
@@ -285,7 +288,9 @@ EndHint:
     ''' <param name="Button1">显示的第一个按钮，默认为“确定”。</param>
     ''' <param name="Button2">显示的第二个按钮，默认为“取消”。</param>
     ''' <param name="IsWarn">是否为警告弹窗，若为 True，弹窗配色和背景会变为红色。</param>
-    Public Function MyMsgBoxInput(Title As String, Optional Text As String = Nothing, Optional DefaultInput As String = Nothing, Optional ValidateRules As Collection(Of Validate) = Nothing, Optional HintText As String = "", Optional Button1 As String = "确定", Optional Button2 As String = "取消", Optional IsWarn As Boolean = False) As String
+    Public Function MyMsgBoxInput(Title As String, Optional Text As String = Nothing, Optional DefaultInput As String = Nothing, Optional ValidateRules As Collection(Of Validate) = Nothing, Optional HintText As String = "", Optional Button1 As String = Nothing, Optional Button2 As String = Nothing, Optional IsWarn As Boolean = False) As String
+        If Button1 Is Nothing Then Button1 = LangText("Common.OK", "确定")
+        If Button2 Is Nothing Then Button2 = LangText("Common.Cancel", "取消")
         '将弹窗列入队列
         Dim Converter As New MyMsgBoxConverter With {.Text = If(Text, ""), .HintText = If(HintText, ""), .Type = MyMsgBoxType.Input, .ValidateRules = If(ValidateRules, New Collection(Of Validate)), .Button1 = Button1, .Button2 = Button2, .Content = DefaultInput, .IsWarn = IsWarn, .Title = Title}
         WaitingMyMsgBox.Enqueue(Converter)
@@ -308,7 +313,9 @@ EndHint:
     ''' <param name="Button1">显示的第一个按钮，默认为 “确定”。</param>
     ''' <param name="Button2">显示的第二个按钮，默认为空。</param>
     ''' <param name="IsWarn">是否为警告弹窗，若为 True，弹窗配色和背景会变为红色。</param>
-    Public Function MyMsgBoxSelect(Selections As IEnumerable(Of IMyRadio), Optional Title As String = "提示", Optional Button1 As String = "确定", Optional Button2 As String = "", Optional IsWarn As Boolean = False) As Integer?
+    Public Function MyMsgBoxSelect(Selections As IEnumerable(Of IMyRadio), Optional Title As String = Nothing, Optional Button1 As String = Nothing, Optional Button2 As String = "", Optional IsWarn As Boolean = False) As Integer?
+        If Title Is Nothing Then Title = LangText("Common.Tip", "提示")
+        If Button1 Is Nothing Then Button1 = LangText("Common.OK", "确定")
         '将弹窗列入队列
         Dim Converter As New MyMsgBoxConverter With {.Type = MyMsgBoxType.Select, .Button1 = Button1, .Button2 = Button2, .Content = Selections, .IsWarn = IsWarn, .Title = Title}
         WaitingMyMsgBox.Enqueue(Converter)
@@ -332,7 +339,9 @@ EndHint:
     ''' <param name="Button1">显示的第一个按钮，默认为 “确定”。</param>
     ''' <param name="Button2">显示的第二个按钮，默认为空。</param>
     ''' <param name="IsWarn">是否为警告弹窗，若为 True，弹窗配色和背景会变为红色。</param>
-    Public Function MyMsgBoxSelectMulti(Selections As IEnumerable(Of IMyRadio), Optional Title As String = "提示", Optional Button1 As String = "确定", Optional Button2 As String = "", Optional IsWarn As Boolean = False) As List(Of Integer)
+    Public Function MyMsgBoxSelectMulti(Selections As IEnumerable(Of IMyRadio), Optional Title As String = Nothing, Optional Button1 As String = Nothing, Optional Button2 As String = "", Optional IsWarn As Boolean = False) As List(Of Integer)
+        If Title Is Nothing Then Title = LangText("Common.Tip", "提示")
+        If Button1 Is Nothing Then Button1 = LangText("Common.OK", "确定")
         '将弹窗列入队列
         Dim Converter As New MyMsgBoxConverter With {.Type = MyMsgBoxType.SelectMulti, .Button1 = Button1, .Button2 = Button2, .Content = Selections, .IsWarn = IsWarn, .Title = Title}
         WaitingMyMsgBox.Enqueue(Converter)
@@ -353,6 +362,19 @@ EndHint:
     ''' 等待显示的弹窗。
     ''' </summary>
     Public WaitingMyMsgBox As New ConcurrentQueue(Of MyMsgBoxConverter)
+    ''' <summary>
+    ''' 翻译弹窗的标题、内容与按钮文本。
+    ''' </summary>
+    Private Sub LangTrMsgBox(Converter As MyMsgBoxConverter)
+        If Converter Is Nothing Then Return
+        Converter.Title = LangTr(Converter.Title)
+        Converter.Text = LangTr(Converter.Text)
+        Converter.HintText = LangTr(Converter.HintText)
+        Converter.Button1 = LangTr(Converter.Button1)
+        Converter.Button2 = LangTr(Converter.Button2)
+        Converter.Button3 = LangTr(Converter.Button3)
+    End Sub
+
     Public Sub MyMsgBoxTick()
         Try
             If FrmMain?.PanMsg Is Nothing OrElse FrmMain.WindowState = WindowState.Minimized Then Return
@@ -363,18 +385,26 @@ EndHint:
             ElseIf WaitingMyMsgBox.TryDequeue(TargetMsgBox) Then
                 '没有弹窗，显示一个等待的弹窗
                 FrmMain.PanMsg.Visibility = Visibility.Visible
+                '翻译弹窗文本
+                LangTrMsgBox(TargetMsgBox)
+                Dim Box As UIElement = Nothing
                 Select Case TargetMsgBox.Type
                     Case MyMsgBoxType.Input
-                        FrmMain.PanMsg.Children.Add(New MyMsgInput(TargetMsgBox))
+                        Box = New MyMsgInput(TargetMsgBox)
                     Case MyMsgBoxType.Select
-                        FrmMain.PanMsg.Children.Add(New MyMsgSelect(TargetMsgBox))
+                        Box = New MyMsgSelect(TargetMsgBox)
                     Case MyMsgBoxType.SelectMulti
-                        FrmMain.PanMsg.Children.Add(New MyMsgSelect(TargetMsgBox))
+                        Box = New MyMsgSelect(TargetMsgBox)
                     Case MyMsgBoxType.Text
-                        FrmMain.PanMsg.Children.Add(New MyMsgText(TargetMsgBox))
+                        Box = New MyMsgText(TargetMsgBox)
                     Case MyMsgBoxType.Login
-                        FrmMain.PanMsg.Children.Add(New MyMsgLogin(TargetMsgBox))
+                        Box = New MyMsgLogin(TargetMsgBox)
                 End Select
+                If Box IsNot Nothing Then
+                    FrmMain.PanMsg.Children.Add(Box)
+                    '弹窗中的选项等控件在布局完成后翻译
+                    RunInUi(Sub() LangTrTree(Box), ForceWaitUntilLoaded:=True)
+                End If
             Else
                 '没有弹窗，没有等待的弹窗
                 If FrmMain.PanMsg.Visibility <> Visibility.Collapsed Then FrmMain.PanMsg.Visibility = Visibility.Collapsed
@@ -422,11 +452,14 @@ EndHint:
 
     '其他页面声明
     Public FrmOtherLeft As PageOtherLeft
+    Public FrmOtherLanguage As PageOtherLanguage
     Public FrmOtherHelp As PageOtherHelp
     Public FrmOtherAbout As PageOtherAbout
     Public FrmOtherTest As PageOtherTest
     Public FrmOtherBugReport As PageOtherBugReport
     Public FrmOtherJukebox As PageOtherJukebox
+    Public FrmOtherMemorial As PageOtherMemorial
+    Public FrmOtherMemoryWall As PageOtherMemoryWall
 
     '登录页面声明
     Public FrmLoginLegacy As PageLoginLegacy

@@ -338,6 +338,88 @@ Friend Module ModSecret
     End Sub
 
     ''' <summary>
+    ''' 启动时自动检查更新，依据 SystemSystemUpdate 设置自动执行：
+    ''' 0=自动下载，1=显示提示，2=仅重大漏洞提示，3=关闭。
+    ''' </summary>
+    Friend Sub UpdateCheckAutomatic()
+        Try
+            '关闭更新模式直接跳过
+            If Settings.Get(Of Integer)("SystemSystemUpdate") = 3 Then Return
+            If IsCheckingUpdate Then Return
+            IsCheckingUpdate = True
+            Logger.Info("开始自动检查 PCL WE 更新……")
+            RunInNewThread(
+            Sub()
+                Try
+                    Dim Latest As JObject = QueryLatestRelease()
+                    Dim RemoteTag As String = If(Latest("tag_name")?.ToString, "")
+                    If Not IsRemoteNewer(RemoteTag) Then Return
+
+                    Dim AssetUrl As String = Nothing
+                    Dim AssetName As String = Nothing
+                    If Latest("assets") IsNot Nothing Then
+                        For Each Asset In CType(Latest("assets"), JArray)
+                            Dim Name As String = If(Asset("name")?.ToString, "")
+                            If Name.EndsWithF(".exe") Then
+                                AssetUrl = Asset("browser_download_url")?.ToString
+                                AssetName = Name
+                                Exit For
+                            End If
+                        Next
+                    End If
+                    If String.IsNullOrEmpty(AssetUrl) Then
+                        RunInUi(Sub() Hint($"发现新版本 {RemoteTag}，但远程未提供可下载的程序文件，请前往 GitHub 手动下载。", HintType.Red))
+                        RunInUi(Sub() OpenWebsite($"https://github.com/{PclWeRepo}/releases"))
+                        Return
+                    End If
+
+                    Dim Mode As Integer = Settings.Get(Of Integer)("SystemSystemUpdate")
+                    '仅重大漏洞提示模式：普通更新不打扰用户
+                    If Mode = 2 AndAlso Not IsMajorUpdate(RemoteTag) Then Return
+
+                    If Mode = 0 Then
+                        '自动下载模式：直接开始下载，下载完成后弹窗询问安装
+                        DownloadAndApplyUpdate(AssetUrl, AssetName)
+                    Else
+                        '显示提示模式
+                        Dim PromptBody As String = If(Latest("body")?.ToString, "").Trim()
+                        If PromptBody.Length > 500 Then PromptBody = PromptBody.Substring(0, 500) & "……"
+                        RunInUi(
+                        Sub()
+                            If MyMsgBox($"发现新版本：{RemoteTag}" & vbCrLf & vbCrLf &
+                                        If(PromptBody = "", "", "更新内容：" & vbCrLf & PromptBody & vbCrLf & vbCrLf) &
+                                        $"即将下载并安装：{AssetName}" & vbCrLf &
+                                        "下载完成后启动器会自动重启以完成更新。当前正在进行的游戏操作可能会被中断。",
+                                        "发现新版本", "下载并更新", "暂不更新", IsBlue:=True) = 1 Then
+                                DownloadAndApplyUpdate(AssetUrl, AssetName)
+                            End If
+                        End Sub)
+                    End If
+                Catch ex As Exception
+                    Logger.Warn(ex, "自动检查更新失败")
+                Finally
+                    IsCheckingUpdate = False
+                End Try
+            End Sub, "PCLAutoUpdateCheck", ThreadPriority.BelowNormal)
+        Catch ex As Exception
+            Logger.Warn(ex, "启动自动检查更新失败")
+        End Try
+    End Sub
+
+    ''' <summary>
+    ''' 判断远程版本是否为重大更新（大版本号发生变化）。
+    ''' 用于"仅在有重大漏洞更新时显示提示"模式。
+    ''' </summary>
+    Private Function IsMajorUpdate(RemoteTag As String) As Boolean
+        Dim Extract = Function(Txt As String) Regex.Matches(Txt, "\d+").Cast(Of Match).Select(Function(m) Integer.Parse(m.Value)).ToList()
+        Dim Remote As List(Of Integer) = Extract(RemoteTag)
+        Dim Local As List(Of Integer) = Extract(VersionBaseName & " " & VersionCode)
+        If Remote.Count = 0 OrElse Local.Count = 0 Then Return False
+        '首个数字段（大版本号）增大视为重大更新
+        Return Remote(0) > Local(0)
+    End Function
+
+    ''' <summary>
     ''' 从 GitHub 获取最新发行版信息（Release API）。
     ''' </summary>
     Private Function QueryLatestRelease() As JObject
@@ -471,11 +553,26 @@ Friend Module ModSecret
     Public Const PclWeServiceRepo As String = "Hedwig207/PCL-WE-service"
     Public Const PclWeServiceConfigBranch As String = "main"
     Private Const ServiceConfigFileName As String = "launcher-config.json"
+    'PCL-WE-service 服务仓库的写权限 Token（contents:write）
+    '出于安全考虑不再内置固定 Token，仅从环境变量读取；未设置时禁用 GitHub 读写功能
+    Public GitHubToken As String = If(Environment.GetEnvironmentVariable("PCL_WE_SERVICE_TOKEN"), "")
     Private ReadOnly UserRecordLock As New Object()
     '用户记录器的计数地址（从服务仓库的配置文件中读取，未配置时禁用）
     Private UserRecordHitUrl As String = ""
     Private UserRecordGetUrl As String = ""
     Private UserRecordCountKey As String = "count"
+    '用户记录器的 GitHub 文件存储配置（配置后读写都走 GitHub Contents API 的 count.json）
+    Private UserRecordGitHubUrl As String = ""          '形如 https://api.github.com/repos/owner/repo/contents/user-record/count.json
+    Private UserRecordGitHubBranch As String = "main"
+    Private UserRecordGitHubToken As String = ""
+    '记忆长廊的服务地址（从服务仓库的配置文件中读取，未配置时退化为本地存储）
+    Private MemoryWallGetUrl As String = ""
+    Private MemoryWallPostUrl As String = ""
+    '记忆长廊的 GitHub 仓库存储配置（配置了该组信息后，读写都走 GitHub Contents API）
+    Private MemoryWallGitHubUrl As String = ""       '形如 https://api.github.com/repos/owner/repo/contents/names.json
+    Private MemoryWallGitHubBranch As String = "main"
+    Private MemoryWallGitHubToken As String = ""
+    Private ReadOnly MemoryWallLock As New Object()
 
     ''' <summary>
     ''' 联网获取的配置信息。
@@ -492,12 +589,12 @@ Friend Module ModSecret
     Private Sub LoadServerConfig(Loader As LoaderTask(Of Integer, Integer))
         Try
             Logger.Info("开始联网获取 PCL WE 服务配置……")
-            Dim Url As String = $"https://raw.githubusercontent.com/{PclWeServiceRepo}/{PclWeServiceConfigBranch}/{ServiceConfigFileName}"
-            Dim Headers As String(,) = New String(,) {{"User-Agent", PclWeUserAgent}}
-            Dim Response As String = NetRequestByClientRetry(Url, Headers:=Headers, RequireJson:=True)
+            Dim Response As String = FetchServerConfigRaw()
             ServerConfig = JObject.Parse(Response)
             ParseUserRecordConfig(ServerConfig)
-            Logger.Info("PCL WE 服务配置获取成功，用户记录器计数地址：" & If(UserRecordGetUrl = "", "（未设置，用户记录器已禁用）", UserRecordGetUrl))
+            ParseMemoryWallConfig(ServerConfig)
+            Logger.Info("PCL WE 服务配置获取成功，用户记录器计数地址：" & If(UserRecordGetUrl = "", "（未设置，用户记录器已禁用）", If(UserRecordGitHubUrl <> "", $"GitHub 文件：{UserRecordGitHubUrl}", UserRecordGetUrl)))
+            Logger.Info("记忆长廊服务地址：" & If(MemoryWallOnline, If(MemoryWallGitHubUrl <> "", $"GitHub 仓库：{MemoryWallGitHubUrl}", MemoryWallGetUrl), "（未设置，记忆长廊使用本地存储）"))
             If UserRecordGetUrl <> "" Then ReportUserRecord("start")
         Catch ex As Exception
             Logger.Warn(ex, "获取 PCL WE 服务配置失败，相关服务将被禁用")
@@ -505,22 +602,90 @@ Friend Module ModSecret
     End Sub
 
     ''' <summary>
+    ''' 获取服务配置文本。优先使用 raw 地址，若被网络屏蔽则改用 GitHub API 的内容接口。
+    ''' </summary>
+    Private Function FetchServerConfigRaw() As String
+        Dim Headers As String(,) = New String(,) {{"User-Agent", PclWeUserAgent}}
+        Dim RawUrl As String = $"https://raw.githubusercontent.com/{PclWeServiceRepo}/{PclWeServiceConfigBranch}/{ServiceConfigFileName}"
+        Try
+            Return NetRequestByClientRetry(RawUrl, Headers:=Headers, RequireJson:=True)
+        Catch ex As Exception
+            Logger.Warn(ex, "从 raw 地址获取服务配置失败，尝试改用 GitHub API")
+        End Try
+        Dim ApiUrl As String = $"https://api.github.com/repos/{PclWeServiceRepo}/contents/{ServiceConfigFileName}?ref={PclWeServiceConfigBranch}"
+        Dim Json As JObject = JObject.Parse(NetRequestByClientRetry(ApiUrl, Headers:=Headers, RequireJson:=True, Accept:="application/vnd.github+json"))
+        Dim Content As String = Json("content")?.ToString
+        If String.IsNullOrEmpty(Content) Then Throw New Exception("GitHub API 返回的服务配置内容为空")
+        Return Encoding.UTF8.GetString(Convert.FromBase64String(Content.Replace(vbLf, "").Replace(vbCr, "")))
+    End Function
+
+    ''' <summary>
     ''' 解析服务配置中的用户记录器信息。
-    ''' 支持两种写法：对象形式（hit-url / get-url / count-key），或单个地址字符串形式。
+    ''' 支持三种写法：
+    ''' 1. 对象形式 + GitHub 文件：{ "github": "owner/repo", "path": "user-record/count.json", "branch": "main", "token": "..." }（github 缺省时默认使用服务中枢仓库，布尔标记 true 亦可）
+    ''' 2. 对象形式 + 自定义接口：{ "hit-url": "...", "get-url": "...", "count-key": "count" }
+    ''' 3. 单个地址字符串形式。
     ''' </summary>
     Private Sub ParseUserRecordConfig(Config As JObject)
         UserRecordHitUrl = ""
         UserRecordGetUrl = ""
         UserRecordCountKey = "count"
+        UserRecordGitHubUrl = ""
+        UserRecordGitHubBranch = "main"
+        UserRecordGitHubToken = ""
         Dim Node As JToken = Nothing
-        If Config.TryGetValue("user-record", Node) AndAlso Node IsNot Nothing AndAlso Node.Type = JTokenType.Object Then
-            Dim Obj As JObject = CType(Node, JObject)
-            UserRecordHitUrl = Obj.Value(Of String)("hit-url")
-            UserRecordGetUrl = Obj.Value(Of String)("get-url")
-            Dim CountKey As String = Obj.Value(Of String)("count-key")
-            If Not String.IsNullOrEmpty(CountKey) Then UserRecordCountKey = CountKey
+        If Config.TryGetValue("user-record", Node) AndAlso Node IsNot Nothing Then
+            If Node.Type = JTokenType.Object Then
+                Dim Obj As JObject = CType(Node, JObject)
+                Dim HitUrl As String = Obj.Value(Of String)("hit-url")
+                Dim GetUrl As String = Obj.Value(Of String)("get-url")
+                If Not String.IsNullOrEmpty(HitUrl) OrElse Not String.IsNullOrEmpty(GetUrl) Then
+                    '自定义接口形式
+                    UserRecordHitUrl = HitUrl
+                    UserRecordGetUrl = GetUrl
+                    Dim CountKey As String = Obj.Value(Of String)("count-key")
+                    If Not String.IsNullOrEmpty(CountKey) Then UserRecordCountKey = CountKey
+                Else
+                    'GitHub 文件形式：github 键缺省时默认使用 PCL-WE-service 服务中枢仓库
+                    '只要显式标记（github / path / token / branch / enabled）之一存在即启用该模式
+                    Dim HasExplicitGitHub As Boolean = False
+                    Dim GitHubNode As JToken = Nothing
+                    If Obj.TryGetValue("github", GitHubNode) AndAlso GitHubNode IsNot Nothing Then HasExplicitGitHub = True
+                    Dim Path As String = Obj.Value(Of String)("path")
+                    Dim Token As String = Obj.Value(Of String)("token")
+                    Dim Branch As String = Obj.Value(Of String)("branch")
+                    Dim CountKey As String = Obj.Value(Of String)("count-key")
+                    If HasExplicitGitHub OrElse Not String.IsNullOrEmpty(Path) OrElse Not String.IsNullOrEmpty(Token) OrElse Not String.IsNullOrEmpty(Branch) OrElse Obj.Value(Of Boolean)("enabled") Then
+                        If String.IsNullOrEmpty(Path) Then Path = "user-record/count.json"
+                        Dim Repo As String = PclWeServiceRepo
+                        If HasExplicitGitHub AndAlso GitHubNode.Type <> JTokenType.Boolean Then
+                            'github 值为仓库名时使用之，否则默认使用服务中枢仓库
+                            Dim GitHubInfo As String = GitHubNode.ToString()
+                            If Not String.IsNullOrEmpty(GitHubInfo) Then Repo = GitHubInfo.Trim("/"c)
+                        End If
+                        UserRecordGitHubUrl = GitHubFileUrl(Repo, Path)
+                        UserRecordGitHubBranch = If(Branch <> "", Branch, PclWeServiceConfigBranch)
+                        UserRecordGitHubToken = If(Token <> "", Token, GitHubToken)
+                        If Not String.IsNullOrEmpty(CountKey) Then UserRecordCountKey = CountKey
+                    End If
+                End If
+            ElseIf Node.Type = JTokenType.Boolean Then
+                '布尔启用标记：默认使用 PCL-WE-service 服务中枢仓库
+                If Node.ToObject(Of Boolean)() Then
+                    UserRecordGitHubUrl = GitHubFileUrl(PclWeServiceRepo, "user-record/count.json")
+                    UserRecordGitHubBranch = PclWeServiceConfigBranch
+                    UserRecordGitHubToken = GitHubToken
+                End If
+            Else
+                '兼容旧写法：单个地址，计数与读取都走同一个地址
+                Dim Value As String = Node.ToString()
+                If Not String.IsNullOrEmpty(Value) Then
+                    UserRecordHitUrl = Value
+                    UserRecordGetUrl = Value
+                End If
+            End If
         Else
-            '兼容旧写法：单个地址，计数与读取都走同一个地址
+            '兼容更旧的写法：顶层键单个地址
             For Each Key In {"user-record-endpoint", "user-recorder", "user_record_endpoint"}
                 Dim Value As String = Config(Key)?.ToString
                 If Not String.IsNullOrEmpty(Value) Then
@@ -529,6 +694,11 @@ Friend Module ModSecret
                     Exit For
                 End If
             Next
+        End If
+        'GitHub 文件模式时计数与读取都走同一个文件地址
+        If UserRecordGitHubUrl <> "" Then
+            UserRecordHitUrl = UserRecordGitHubUrl
+            UserRecordGetUrl = UserRecordGitHubUrl
         End If
         If String.IsNullOrEmpty(UserRecordHitUrl) Then UserRecordHitUrl = UserRecordGetUrl
     End Sub
@@ -545,10 +715,16 @@ Friend Module ModSecret
             Try
                 Dim IsFirstReport As Boolean = Not Settings.Get(Of Boolean)("SystemWclReported")
                 Dim Url As String = If(IsFirstReport AndAlso Not String.IsNullOrEmpty(UserRecordHitUrl), UserRecordHitUrl, UserRecordGetUrl)
-                Logger.Info($"PCL WE 用户记录器请求（{[Event]}，{If(IsFirstReport, "计入新用户", "仅读取总数")}）：{Url}")
-                Dim Headers As String(,) = New String(,) {{"User-Agent", PclWeUserAgent}}
-                Dim Response As String = NetRequestByClient(Url, Headers:=Headers, MakeLog:=False, Timeout:=8000)
-                Dim UserCount As Integer = ParseUserCount(Response)
+                Dim UserCount As Integer = 0
+                If UserRecordGitHubUrl <> "" Then
+                    'GitHub 文件存储模式：读取 count.json → 首次自增 → 写回
+                    UserCount = UserRecordGitHubReport(IsFirstReport)
+                Else
+                    Logger.Info($"PCL WE 用户记录器请求（{[Event]}，{If(IsFirstReport, "计入新用户", "仅读取总数")}）：{Url}")
+                    Dim Headers As String(,) = New String(,) {{"User-Agent", PclWeUserAgent}}
+                    Dim Response As String = NetRequestByClient(Url, Headers:=Headers, MakeLog:=False, Timeout:=8000)
+                    UserCount = ParseUserCount(Response)
+                End If
                 If UserCount > 0 Then
                     Settings.Set("SystemWclUserCount", UserCount)
                     If IsFirstReport Then Settings.Set("SystemWclReported", True)
@@ -558,6 +734,36 @@ Friend Module ModSecret
             End Try
         End SyncLock
     End Sub
+
+    ''' <summary>
+    ''' GitHub 文件存储模式的用户记录。读取 count.json 中的累计数，首次上报时自增并写回。
+    ''' 写回冲突（409）会重新读取后重试，最多 3 次。
+    ''' </summary>
+    Private Function UserRecordGitHubReport(IsFirstReport As Boolean) As Integer
+        For Attempt As Integer = 1 To 3
+            Dim Sha As String = ""
+            Dim FileText As String = GitHubFileRead(UserRecordGitHubUrl, UserRecordGitHubBranch, UserRecordGitHubToken, Sha)
+            'FileText 为 Nothing 表示文件尚未创建，视为 0；否则解析其中的 count
+            Dim UserCount As Integer = 0
+            If FileText IsNot Nothing AndAlso FileText <> "" Then
+                Try
+                    Dim Json As JObject = JObject.Parse(FileText.Trim)
+                    Dim Token As JToken = Nothing
+                    If Json.TryGetValue(UserRecordCountKey, Token) AndAlso Token IsNot Nothing Then
+                        Integer.TryParse(Token.ToString, UserCount)
+                    End If
+                Catch
+                End Try
+            End If
+            If IsFirstReport Then UserCount += 1
+            Dim NewFileText As String = New JObject(New JProperty(UserRecordCountKey, UserCount)).ToString(Formatting.None)
+            If GitHubFileWrite(NewFileText, $"UserRecord: {UserCount}", UserRecordGitHubUrl, UserRecordGitHubBranch, UserRecordGitHubToken, Sha) Then
+                Return UserCount
+            End If
+            If Attempt < 3 Then Thread.Sleep(500)
+        Next
+        Return 0
+    End Function
 
     ''' <summary>
     ''' 从计数接口的响应中提取累计用户数（优先使用配置指定的键名，并兼容常见键名）。
@@ -592,6 +798,341 @@ Friend Module ModSecret
         End If
         Return Value
     End Function
+
+#End Region
+
+#Region "记忆长廊"
+
+    ''' <summary>
+    ''' 记忆长廊允许提交的名字的最大长度。
+    ''' </summary>
+    Public Const MemoryWallMaxNameLength As Integer = 20
+    Private Const MemoryWallCacheFile As String = "PCL\MemoryWall.txt"
+
+    ''' <summary>
+    ''' 是否已配置记忆长廊的在线服务。未配置时长廊只在本地保存。
+    ''' </summary>
+    Public ReadOnly Property MemoryWallOnline As Boolean
+        Get
+            Return MemoryWallGetUrl <> ""
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 解析服务配置中的记忆长廊信息。
+    ''' 支持四种写法：
+    ''' 1. 对象形式 + GitHub 仓库：{ "github": "owner/repo", "path": "memory-wall/names.json", "branch": "main", "token": "..." }（github 缺省时默认使用服务中枢仓库）
+    ''' 2. 对象形式 + 启用标记：{ "enabled": true } 或 { "github": true }（默认使用 PCL-WE-service 服务中枢仓库）
+    ''' 3. 对象形式 + 自定义接口：{ "get-url": "...", "post-url": "..." }（缺省时两者互相顶替）
+    ''' 4. 单个地址字符串形式。
+    ''' 另外允许在本地设置中用 SystemMemoryWallGitHubUrl / SystemMemoryWallGitHubBranch / SystemMemoryWallGitHubToken 覆盖，便于自测。
+    ''' </summary>
+    Private Sub ParseMemoryWallConfig(Config As JObject)
+        MemoryWallGetUrl = ""
+        MemoryWallPostUrl = ""
+        MemoryWallGitHubUrl = ""
+        MemoryWallGitHubBranch = "main"
+        MemoryWallGitHubToken = ""
+        Dim Node As JToken = Nothing
+        If Config.TryGetValue("memory-wall", Node) AndAlso Node IsNot Nothing Then
+            If Node.Type = JTokenType.Object Then
+                Dim Obj As JObject = CType(Node, JObject)
+                Dim GetUrl As String = Obj.Value(Of String)("get-url")
+                Dim PostUrl As String = Obj.Value(Of String)("post-url")
+                If Not String.IsNullOrEmpty(GetUrl) OrElse Not String.IsNullOrEmpty(PostUrl) Then
+                    '自定义接口形式
+                    MemoryWallGetUrl = GetUrl
+                    MemoryWallPostUrl = PostUrl
+                Else
+                    'GitHub 仓库形式：github 键缺省时默认使用 PCL-WE-service 服务中枢仓库
+                    '只要显式标记（github / path / token / branch / enabled）之一存在即启用该模式
+                    Dim HasExplicitGitHub As Boolean = False
+                    Dim GitHubNode As JToken = Nothing
+                    If Obj.TryGetValue("github", GitHubNode) AndAlso GitHubNode IsNot Nothing Then HasExplicitGitHub = True
+                    Dim Path As String = Obj.Value(Of String)("path")
+                    Dim Token As String = Obj.Value(Of String)("token")
+                    Dim Branch As String = Obj.Value(Of String)("branch")
+                    Dim Enabled As Boolean = Obj.Value(Of Boolean)("enabled")
+                    If HasExplicitGitHub OrElse Not String.IsNullOrEmpty(Path) OrElse Not String.IsNullOrEmpty(Token) OrElse Not String.IsNullOrEmpty(Branch) OrElse Enabled Then
+                        If String.IsNullOrEmpty(Path) Then Path = "memory-wall/names.json"
+                        Dim Repo As String = PclWeServiceRepo
+                        If HasExplicitGitHub AndAlso GitHubNode.Type <> JTokenType.Boolean Then
+                            'github 值为仓库名时使用之，否则默认使用服务中枢仓库
+                            Dim GitHubInfo As String = GitHubNode.ToString()
+                            If Not String.IsNullOrEmpty(GitHubInfo) Then Repo = GitHubInfo.Trim("/"c)
+                        End If
+                        MemoryWallGitHubUrl = $"https://api.github.com/repos/{Repo}/contents/{Path.Trim("/"c)}"
+                        MemoryWallGitHubBranch = If(Branch <> "", Branch, "main")
+                        MemoryWallGitHubToken = If(Token <> "", Token, GitHubToken)
+                        MemoryWallGetUrl = MemoryWallGitHubUrl
+                        MemoryWallPostUrl = MemoryWallGitHubUrl
+                    End If
+                End If
+            ElseIf Node.Type = JTokenType.Boolean Then
+                '布尔启用标记：默认使用 PCL-WE-service 服务中枢仓库
+                If Node.ToObject(Of Boolean)() Then
+                    MemoryWallGitHubUrl = GitHubFileUrl(PclWeServiceRepo, "memory-wall/names.json")
+                    MemoryWallGitHubToken = GitHubToken
+                    MemoryWallGetUrl = MemoryWallGitHubUrl
+                    MemoryWallPostUrl = MemoryWallGitHubUrl
+                End If
+            Else
+                MemoryWallGetUrl = Node.ToString()
+                MemoryWallPostUrl = Node.ToString()
+            End If
+        End If
+        '本地设置覆盖（GitHub 模式专用，便于自测）
+        Dim GitHubOverride As String = Settings.Get(Of String)("SystemMemoryWallGitHubUrl")
+        If Not String.IsNullOrEmpty(GitHubOverride) Then
+            MemoryWallGitHubUrl = GitHubOverride
+            MemoryWallGetUrl = GitHubOverride
+            MemoryWallPostUrl = GitHubOverride
+        End If
+        Dim BranchOverride As String = Settings.Get(Of String)("SystemMemoryWallGitHubBranch")
+        If Not String.IsNullOrEmpty(BranchOverride) Then MemoryWallGitHubBranch = BranchOverride
+        Dim TokenOverride As String = Settings.Get(Of String)("SystemMemoryWallGitHubToken")
+        If Not String.IsNullOrEmpty(TokenOverride) Then MemoryWallGitHubToken = TokenOverride
+        Dim GetOverride As String = Settings.Get(Of String)("SystemMemoryWallGetUrl")
+        Dim PostOverride As String = Settings.Get(Of String)("SystemMemoryWallPostUrl")
+        If Not String.IsNullOrEmpty(GetOverride) Then MemoryWallGetUrl = GetOverride
+        If Not String.IsNullOrEmpty(PostOverride) Then MemoryWallPostUrl = PostOverride
+        If String.IsNullOrEmpty(MemoryWallGetUrl) Then MemoryWallGetUrl = MemoryWallPostUrl
+        If String.IsNullOrEmpty(MemoryWallPostUrl) Then MemoryWallPostUrl = MemoryWallGetUrl
+    End Sub
+
+    ''' <summary>
+    ''' 在后台线程中等待服务配置加载完成，最多等待 Timeout 毫秒。
+    ''' 用于用户启动后立刻打开记忆长廊时，避免误判为本地模式。
+    ''' </summary>
+    Public Sub MemoryWallWaitForConfig(Optional Timeout As Integer = 8000)
+        Dim StartTime As Long = GetTimeMs()
+        Do While Not MemoryWallOnline AndAlso (ServerLoader.State = LoadState.Loading OrElse ServerLoader.State = LoadState.Waiting) AndAlso GetTimeMs() - StartTime < Timeout
+            Thread.Sleep(100)
+        Loop
+    End Sub
+
+    ''' <summary>
+    ''' 获取长廊中的全部名字。
+    ''' 在线模式下优先使用服务端数据，并在成功后刷新本地缓存；请求失败时退回本地缓存。
+    ''' </summary>
+    ''' <param name="ErrorMessage">不为空时表示本次获取出现了问题，可直接用于界面提示。</param>
+    Public Function MemoryWallFetch(ByRef ErrorMessage As String) As List(Of String)
+        ErrorMessage = ""
+        If Not MemoryWallOnline Then Return ReadMemoryWallCache()
+        SyncLock MemoryWallLock
+            Try
+                Dim Names As List(Of String) = Nothing
+                If MemoryWallGitHubUrl <> "" Then
+                    Names = MemoryWallGitHubFetch()
+                Else
+                    Dim Headers As String(,) = New String(,) {{"User-Agent", PclWeUserAgent}}
+                    Dim Response As String = NetRequestByClient(MemoryWallGetUrl, Headers:=Headers, RequireJson:=True, Timeout:=12000, MakeLog:=False)
+                    Names = ParseMemoryWallNames(Response)
+                End If
+                WriteMemoryWallCache(Names)
+                Return Names
+            Catch ex As Exception
+                Logger.Warn(ex, "获取记忆长廊失败，改用本地缓存")
+                ErrorMessage = "无法连接到长廊服务器，当前显示的是本地缓存"
+                Return ReadMemoryWallCache()
+            End Try
+        End SyncLock
+    End Function
+
+    ''' <summary>
+    ''' 提交一个名字。返回提交后的最新名字列表；提交失败时返回 Nothing。
+    ''' </summary>
+    ''' <param name="ErrorMessage">提交失败时的提示文案。</param>
+    Public Function MemoryWallSubmit(Name As String, ByRef ErrorMessage As String) As List(Of String)
+        ErrorMessage = ""
+        If Not MemoryWallOnline Then
+            Dim LocalNames As List(Of String) = ReadMemoryWallCache()
+            LocalNames.Add(Name)
+            WriteMemoryWallCache(LocalNames)
+            Return LocalNames
+        End If
+        SyncLock MemoryWallLock
+            Try
+                Dim Names As List(Of String) = Nothing
+                If MemoryWallGitHubUrl <> "" Then
+                    Names = MemoryWallGitHubSubmit(Name)
+                Else
+                    Dim Body As New JObject
+                    Body("name") = Name
+                    Dim Headers As String(,) = New String(,) {{"User-Agent", PclWeUserAgent}}
+                    Dim Response As String = NetRequestByClient(MemoryWallPostUrl, HttpMethod.Post, Body.ToString(Formatting.None),
+                        "application/json", Headers:=Headers, RequireJson:=True, Timeout:=15000, MakeLog:=False)
+                    Names = ParseMemoryWallNames(Response)
+                    If Names.Count = 0 Then Names = MemoryWallFetch(ErrorMessage) '服务端只返回提交结果时，再拉取一次完整列表
+                End If
+                If Names Is Nothing Then
+                    ErrorMessage = "提交失败，请检查网络连接后重试"
+                    Return Nothing
+                End If
+                WriteMemoryWallCache(Names)
+                Return Names
+            Catch ex As Exception
+                Logger.Warn(ex, $"提交名字到记忆长廊失败：{Name}")
+                ErrorMessage = "提交失败，请检查网络连接后重试"
+                Return Nothing
+            End Try
+        End SyncLock
+    End Function
+
+    ''' <summary>
+    ''' 通过 GitHub Contents API 获取名字列表文件内容。
+    ''' 若仓库中还不存在该文件（404），视为空清单，以便首次提交时无缝创建。
+    ''' </summary>
+    Private Function MemoryWallGitHubFetch() As List(Of String)
+        Dim Sha As String = ""
+        Return MemoryWallGitHubRead(Sha)
+    End Function
+
+    ''' <summary>
+    ''' 读取 GitHub 上的名字文件，同时输出对应的 sha（用于更新时防冲突）。
+    ''' 文件不存在时返回空清单且 sha 为空。
+    ''' </summary>
+    Private Function MemoryWallGitHubRead(ByRef Sha As String) As List(Of String)
+        Sha = ""
+        Dim FileText As String = GitHubFileRead(MemoryWallGitHubUrl, MemoryWallGitHubBranch, MemoryWallGitHubToken, Sha)
+        If FileText Is Nothing Then Return New List(Of String)() '文件尚未创建
+        Return ParseMemoryWallNames(FileText)
+    End Function
+
+    ''' <summary>
+    ''' 通过 GitHub Contents API 提交名字。
+    ''' 流程：读取当前文件与 sha → 追加名字 → PUT 回写；若因并发冲突（409）失败则重试。
+    ''' </summary>
+    Private Function MemoryWallGitHubSubmit(Name As String) As List(Of String)
+        For Attempt As Integer = 1 To 3
+            Dim Sha As String = ""
+            Dim Names As List(Of String) = MemoryWallGitHubRead(Sha)
+            If Names.Any(Function(N) String.Equals(N, Name, StringComparison.OrdinalIgnoreCase)) Then Return Names '已存在则不重复提交
+            Names.Add(Name)
+            Dim NewFileText As String = New JObject(New JProperty("names", New JArray(Names))).ToString(Formatting.None)
+            If GitHubFileWrite(NewFileText, $"MemoryWall: {Name}", MemoryWallGitHubUrl, MemoryWallGitHubBranch, MemoryWallGitHubToken, Sha) Then
+                Return Names
+            End If
+            If Attempt < 3 Then Thread.Sleep(500)
+        Next
+        Return Nothing
+    End Function
+
+    ''' <summary>
+    ''' 通用 GitHub Contents API 读取：读取仓库中某个文本文件的内容（自动 base64 解码）。
+    ''' 文件尚未创建（404）时返回 Nothing；正常返回文件文本。
+    ''' </summary>
+    Private Function GitHubFileRead(Url As String, Branch As String, Token As String, ByRef Sha As String) As String
+        Sha = ""
+        Dim Headers As String(,) = BuildGitHubHeaders(Token)
+        '追加随机的缓存破除参数：网络层的 CacheCow 会缓存 GET 响应，GitHub 会忽略未知参数，保证提交后能读到最新内容
+        Dim ReqUrl As String = Url & If(Branch <> "", $"?ref={Uri.EscapeDataString(Branch)}", "")
+        ReqUrl &= If(ReqUrl.Contains("?"), "&", "?") & "_=" & Guid.NewGuid().ToString("N")
+        Try
+            Dim Response As String = NetRequestByClient(ReqUrl, Headers:=Headers, Accept:="application/vnd.github+json", RequireJson:=True, Timeout:=12000, MakeLog:=False)
+            Dim FileJson As JObject = JObject.Parse(Response)
+            Sha = FileJson("sha")?.ToString
+            Dim ContentB64 As String = FileJson("content")?.ToString
+            If String.IsNullOrEmpty(ContentB64) Then Return ""
+            Return Encoding.UTF8.GetString(Convert.FromBase64String(ContentB64.Replace(vbCr, "").Replace(vbLf, "")))
+        Catch ex As HttpRequestCodeException
+            If ex.StatusCode = HttpStatusCode.NotFound Then Return Nothing '文件尚未创建
+            Throw
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' 通用 GitHub Contents API 写入：以 PUT 方式写回文件内容。
+    ''' 需要带 sha 防止覆盖他人改动；写入冲突（409）时调用方通常需要重新读取后再试。
+    ''' 带 Authorization 时附加 token。成功返回 True。
+    ''' </summary>
+    Private Function GitHubFileWrite(FileText As String, CommitMessage As String, Url As String, Branch As String, Token As String, Sha As String) As Boolean
+        Dim Headers As String(,) = BuildGitHubHeaders(Token)
+        Dim Body As New JObject
+        Body("message") = CommitMessage
+        Body("content") = Convert.ToBase64String(Encoding.UTF8.GetBytes(FileText))
+        If Not String.IsNullOrEmpty(Sha) Then Body("sha") = Sha
+        If Not String.IsNullOrEmpty(Branch) Then Body("branch") = Branch
+        Try
+            NetRequestByClient(Url, HttpMethod.Put,
+                Body.ToString(Formatting.None), "application/json", Accept:="application/vnd.github+json", Headers:=Headers, RequireJson:=True, Timeout:=15000, MakeLog:=False)
+            Return True
+        Catch ex As Exception
+            Logger.Warn(ex, $"GitHub 文件写入失败：{CommitMessage}")
+            Return False
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' 构建 GitHub Contents API 所需的请求头，带 token 时附加 Authorization。
+    ''' </summary>
+    Private Function BuildGitHubHeaders(Token As String) As String(,)
+        If String.IsNullOrEmpty(Token) Then
+            Return New String(,) {{"User-Agent", PclWeUserAgent}}
+        End If
+        Return New String(,) {{"User-Agent", PclWeUserAgent}, {"Authorization", $"Bearer {Token}"}}
+    End Function
+
+    ''' <summary>
+    ''' 拼接 GitHub Contents API 的文件地址。
+    ''' </summary>
+    Private Function GitHubFileUrl(Repo As String, Path As String) As String
+        Return $"https://api.github.com/repos/{Repo.Trim("/"c)}/contents/{Path.Trim("/"c)}"
+    End Function
+
+    ''' <summary>
+    ''' 从服务端响应中解析名字列表，兼容 {"names":[...]} 与直接返回数组两种格式。
+    ''' </summary>
+    Private Function ParseMemoryWallNames(Response As String) As List(Of String)
+        Dim Result As New List(Of String)
+        If String.IsNullOrEmpty(Response) Then Return Result
+        Dim Items As JArray = Nothing
+        Dim Raw As String = Response.Trim()
+        Try
+            If Raw.StartsWithF("[") Then
+                Items = JArray.Parse(Raw)
+            Else
+                Dim Json As JObject = JObject.Parse(Raw)
+                Dim Token As JToken = Nothing
+                If Json.TryGetValue("names", Token) AndAlso Token IsNot Nothing Then Items = TryCast(Token, JArray)
+            End If
+        Catch
+            Return Result
+        End Try
+        If Items Is Nothing Then Return Result
+        For Each Item As JToken In Items
+            Dim Name As String = Item.ToString().Trim()
+            If Name = "" Then Continue For
+            If Result.Any(Function(N) String.Equals(N, Name, StringComparison.OrdinalIgnoreCase)) Then Continue For
+            Result.Add(Name)
+        Next
+        Return Result
+    End Function
+
+    ''' <summary>
+    ''' 读取本地缓存的名字列表。
+    ''' </summary>
+    Public Function ReadMemoryWallCache() As List(Of String)
+        Dim Result As New List(Of String)
+        For Each Line As String In FileUtils.TryReadAsLines(Paths.Base & MemoryWallCacheFile, True)
+            Dim Name As String = Line.Trim()
+            If Name = "" Then Continue For
+            If Result.Any(Function(N) String.Equals(N, Name, StringComparison.OrdinalIgnoreCase)) Then Continue For
+            Result.Add(Name)
+        Next
+        Return Result
+    End Function
+
+    ''' <summary>
+    ''' 写入本地缓存的名字列表。
+    ''' </summary>
+    Public Sub WriteMemoryWallCache(Names As List(Of String))
+        Try
+            FileUtils.Write(Paths.Base & MemoryWallCacheFile, String.Join(vbCrLf, Names))
+        Catch ex As Exception
+            Logger.Warn(ex, "写入记忆长廊本地缓存失败")
+        End Try
+    End Sub
 
 #End Region
 

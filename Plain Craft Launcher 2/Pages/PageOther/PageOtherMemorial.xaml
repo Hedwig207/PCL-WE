@@ -1,0 +1,194 @@
+﻿<local:MyPageRight x:Class="PageOtherMemorial"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:PCL"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    PanScroll="PanBack" RenderOptions.BitmapScalingMode="LowQuality">
+    <local:MyScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="PanBack">
+        <!-- 多层视图叠放：同一 Grid 单元格，通过 Visibility 切换 -->
+        <Grid>
+            <StackPanel Margin="25,15,25,15" x:Name="PanList">
+            <local:MyCard Margin="0,0,0,15" Title="纪念碑">
+                <StackPanel Margin="21,40,21,16">
+                    <TextBlock x:Name="LabQuote" Text="MC玩家一生只哭四次" FontSize="13" FontWeight="Bold" TextWrapping="Wrap" />
+                    <TextBlock Text="在这里，我们铭记那些曾为 Minecraft 社区带来过光与热、却已悄然离去的人。点击下方卡片，走近他们的故事。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </local:MyCard>
+
+            <local:MyCard Margin="0,0,0,8" Title="零雾05_Fogg05" x:Name="CardLingwu" Tag="Lingwu" PreviewMouseLeftButtonUp="Card_Click" Cursor="Hand">
+                <Grid Margin="15,40,15,15">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="52" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="48" Height="48" CornerRadius="24" Background="#22FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <Border.Clip><EllipseGeometry Center="24 24" RadiusX="24" RadiusY="24" /></Border.Clip>
+                        <local:MyImage x:Name="ImgLingwu" HorizontalAlignment="Center" VerticalAlignment="Center" Width="48" Height="48"
+                                       RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill" FallbackSource="pack://application:,,,/images/Icons/NoIcon.png" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <TextBlock Text="零雾构想 材质包作者 · Bilibili UP 主" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+                        <TextBlock Text="点击查看详情" FontSize="11" Opacity="0.45" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Grid>
+            </local:MyCard>
+
+            <local:MyCard Margin="0,0,0,8" Title="猪神 · 血神（Technoblade）" x:Name="CardTechno" Tag="Techno" PreviewMouseLeftButtonUp="Card_Click" Cursor="Hand">
+                <Grid Margin="15,40,15,15">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="52" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="48" Height="48" CornerRadius="24" Background="#22FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <Border.Clip><EllipseGeometry Center="24 24" RadiusX="24" RadiusY="24" /></Border.Clip>
+                        <local:MyImage x:Name="ImgTechno" HorizontalAlignment="Center" VerticalAlignment="Center" Width="48" Height="48"
+                                       RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill" FallbackSource="pack://application:,,,/images/Icons/NoIcon.png" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <TextBlock Text="《我的世界》传奇玩家 · YouTuber" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+                        <TextBlock Text="点击查看详情" FontSize="11" Opacity="0.45" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Grid>
+            </local:MyCard>
+
+            <local:MyCard Margin="0,0,0,8" Title="服务器之父 · 布莱恩（Pendar2）" x:Name="CardBrian" Tag="Brian" PreviewMouseLeftButtonUp="Card_Click" Cursor="Hand">
+                <Grid Margin="15,40,15,15">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="52" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="48" Height="48" CornerRadius="24" Background="#22FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <Border.Clip><EllipseGeometry Center="24 24" RadiusX="24" RadiusY="24" /></Border.Clip>
+                        <local:MyImage x:Name="ImgBrian" HorizontalAlignment="Center" VerticalAlignment="Center" Width="48" Height="48"
+                                       RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill" FallbackSource="pack://application:,,,/images/Icons/NoIcon.png" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <TextBlock Text="Emenbee 服务器创始人" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+                        <TextBlock Text="点击查看详情" FontSize="11" Opacity="0.45" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Grid>
+            </local:MyCard>
+
+            <local:MyCard Margin="0,0,0,8" Title="罗德" x:Name="CardRod" Tag="Rod" PreviewMouseLeftButtonUp="Card_Click" Cursor="Hand">
+                <Grid Margin="15,40,15,15">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="52" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Width="48" Height="48" CornerRadius="24" Background="#22FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <Border.Clip><EllipseGeometry Center="24 24" RadiusX="24" RadiusY="24" /></Border.Clip>
+                        <local:MyImage x:Name="ImgRod" HorizontalAlignment="Center" VerticalAlignment="Center" Width="48" Height="48"
+                                       RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill" FallbackSource="pack://application:,,,/images/Icons/NoIcon.png" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <TextBlock Text="《不存在的世界》作者" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+                        <TextBlock Text="点击查看详情" FontSize="11" Opacity="0.45" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Grid>
+            </local:MyCard>
+        </StackPanel>
+
+        <!-- 详情视图：零雾05 -->
+        <StackPanel Margin="25,15,25,15" x:Name="PanDetailLingwu" Visibility="Collapsed">
+            <local:MyButton Text="返回纪念碑" Height="34" ColorType="Normal" x:Name="BtnBackLingwu" />
+            <local:MyCard Margin="0,12,0,15" Title="零雾05_Fogg05">
+                <StackPanel Margin="21,40,21,20">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="76" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="64" Height="64" CornerRadius="32" Background="#22FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top">
+                            <Border.Clip><EllipseGeometry Center="32 32" RadiusX="32" RadiusY="32" /></Border.Clip>
+                            <local:MyImage x:Name="ImgLingwuBig" Width="64" Height="64" RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill" FallbackSource="pack://application:,,,/images/Icons/NoIcon.png" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <TextBlock Text="零雾构想 材质包作者 · Bilibili UP 主" FontSize="12" Opacity="0.75" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Margin="0,18,0,0" FontSize="13" LineHeight="21" TextWrapping="Wrap"
+                               Text="零雾05因癌症于 2025 年 12 月 28 日午时离世。才华横溢的他创作了广受好评的「零雾构想」原版材质包，用像素和光影为无数玩家的方块世界添上了温度。在与病魔抗争的日子里，他始终保持着坚强与乐观。" />
+                    <local:MyButton Text="访问 Bilibili 主页" Height="34" ColorType="Highlight" Margin="0,16,0,0" HorizontalAlignment="Left" x:Name="BtnHomeLingwu" Click="BtnHome_Click" />
+                </StackPanel>
+            </local:MyCard>
+        </StackPanel>
+
+        <!-- 详情视图：Technoblade -->
+        <StackPanel Margin="25,15,25,15" x:Name="PanDetailTechno" Visibility="Collapsed">
+            <local:MyButton Text="返回纪念碑" Height="34" ColorType="Normal" x:Name="BtnBackTechno" />
+            <local:MyCard Margin="0,12,0,15" Title="猪神 · 血神（Technoblade）">
+                <StackPanel Margin="21,40,21,20">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="76" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="64" Height="64" CornerRadius="32" Background="#22FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top">
+                            <Border.Clip><EllipseGeometry Center="32 32" RadiusX="32" RadiusY="32" /></Border.Clip>
+                            <local:MyImage x:Name="ImgTechnoBig" Width="64" Height="64" RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill" FallbackSource="pack://application:,,,/images/Icons/NoIcon.png" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <TextBlock Text="《我的世界》传奇玩家 · YouTuber" FontSize="12" Opacity="0.75" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Margin="0,18,0,0" FontSize="13" LineHeight="21" TextWrapping="Wrap"
+                               Text="Technoblade·血神于 2022 年 6 月 30 日因癌症离世。作为《我的世界》最富盛名的玩家之一，他的幽默、坚毅与永不言败影响了全世界无数玩家。他说永不放弃，祂也从未放弃。血神永垂不朽——Technoblade never dies." />
+                    <local:MyButton Text="访问 YouTube 主页" Height="34" ColorType="Highlight" Margin="0,16,0,0" HorizontalAlignment="Left" x:Name="BtnHomeTechno" Click="BtnHome_Click" />
+                </StackPanel>
+            </local:MyCard>
+        </StackPanel>
+
+        <!-- 详情视图：布莱恩 -->
+        <StackPanel Margin="25,15,25,15" x:Name="PanDetailBrian" Visibility="Collapsed">
+            <local:MyButton Text="返回纪念碑" Height="34" ColorType="Normal" x:Name="BtnBackBrian" />
+            <local:MyCard Margin="0,12,0,15" Title="服务器之父 · 布莱恩（Pendar2）">
+                <StackPanel Margin="21,40,21,20">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="76" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="64" Height="64" CornerRadius="32" Background="#22FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top">
+                            <Border.Clip><EllipseGeometry Center="32 32" RadiusX="32" RadiusY="32" /></Border.Clip>
+                            <local:MyImage x:Name="ImgBrianBig" Width="64" Height="64" RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill" FallbackSource="pack://application:,,,/images/Icons/NoIcon.png" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <TextBlock Text="Emenbee 服务器创始人" FontSize="12" Opacity="0.75" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Margin="0,18,0,0" FontSize="13" LineHeight="21" TextWrapping="Wrap"
+                               Text="布莱恩（Bryan / Pendar2）是经典老牌服务器 Emenbee（2011 年创立）的服主，运营着 10 个独立服务器、同时在线超 1500 人、累计逾百万玩家。2019 年 3 月，在与癌症抗争五个月后，他永远地长眠。上万名受过他恩惠的玩家自发回到服务器，为他立起雕像，写满思念的告示牌插遍了每个角落。" />
+                    <local:MyButton Text="访问 Emenbee 相关页面" Height="34" ColorType="Highlight" Margin="0,16,0,0" HorizontalAlignment="Left" x:Name="BtnHomeBrian" Click="BtnHome_Click" />
+                </StackPanel>
+            </local:MyCard>
+        </StackPanel>
+
+        <!-- 详情视图：罗德 -->
+        <StackPanel Margin="25,15,25,15" x:Name="PanDetailRod" Visibility="Collapsed">
+            <local:MyButton Text="返回纪念碑" Height="34" ColorType="Normal" x:Name="BtnBackRod" />
+            <local:MyCard Margin="0,12,0,15" Title="罗德">
+                <StackPanel Margin="21,40,21,20">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="76" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="64" Height="64" CornerRadius="32" Background="#22FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top">
+                            <Border.Clip><EllipseGeometry Center="32 32" RadiusX="32" RadiusY="32" /></Border.Clip>
+                            <local:MyImage x:Name="ImgRodBig" Width="64" Height="64" RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill" FallbackSource="pack://application:,,,/images/Icons/NoIcon.png" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <TextBlock Text="《不存在的世界》作者" FontSize="12" Opacity="0.75" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Margin="0,18,0,0" FontSize="13" LineHeight="21" TextWrapping="Wrap" x:Name="LabRodBio"
+                               Text="罗德是知名作品《不存在的世界》的作者，为玩家们带来了独一无二的世界与故事。他的离去让无数曾沉浸其中的玩家倍感惋惜。愿他在一个不存在的世界里，安然长眠。" />
+                    <local:MyButton Text="访问主页" Height="34" ColorType="Highlight" Margin="0,16,0,0" HorizontalAlignment="Left" x:Name="BtnHomeRod" Click="BtnHome_Click" />
+                </StackPanel>
+            </local:MyCard>
+        </StackPanel>
+        </Grid>
+    </local:MyScrollViewer>
+</local:MyPageRight>

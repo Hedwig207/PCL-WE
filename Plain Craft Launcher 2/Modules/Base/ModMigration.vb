@@ -54,9 +54,9 @@ Public Module ModMigration
         Dim IsStarted As Boolean = False
         Try
             If Not Force Then
-                '仅在该版本构建下扫描一次（用编译标识，重编译后自动重新检测）
-                If Settings.Get(Of String)("SystemMigrationShown") = GetCompileStamp() Then Return
-                Settings.Set("SystemMigrationShown", GetCompileStamp())
+                '仅首次启动时询问一次（标记存于 setup.ini，固定值 1，不再随编译变化重复弹出）
+                If Settings.Get(Of String)("SystemMigrationShown") = "1" Then Return
+                Settings.Set("SystemMigrationShown", "1")
 
                 '只弹一次询问窗口，之后全部静默批量检测
                 If MyMsgBox("是否扫描所有磁盘，查找其他的 Minecraft 文件夹？" & vbCrLf &

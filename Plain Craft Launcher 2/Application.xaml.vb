@@ -9,7 +9,7 @@ Public Class Application
             '核心初始化
             MeloongCore.Main.Init("PCL")
             MeloongCore.Wpf.Main.Init()
-            If Not (e.Args.Contains("--update") OrElse e.Args.Contains("--gpu") OrElse e.Args.Contains("--memory")) Then '若是通过命令行调用，则不检查单例、不轮换日志（#9137）
+            If Not (e.Args.Contains("--update") OrElse e.Args.Contains("--gpu") OrElse e.Args.Contains("--memory") OrElse e.Args.Contains("--cpu")) Then '若是通过命令行调用，则不检查单例、不轮换日志（#9137）
                 WaitingMutex(e)
                 Logger.Instance = New PclLogger With {.logFolder = Paths.BaseThenName, .MinLevel = If(ModeDebug, LogLevel.Trace, LogLevel.Info)}
             End If
@@ -64,6 +64,16 @@ Public Class Application
                     Else
                         Environment.Exit((My.Computer.Info.AvailablePhysicalMemory - Ram) / 1024) '返回清理的内存量（K）
                     End If
+                ElseIf e.Args(0) = "--cpu" Then
+                    'CPU 调度优化（以管理员权限运行时启用系统级调度参数调整）
+                    Dim Changed As Integer = 0
+                    Try
+                        Changed = PageOtherTest.CpuOptimizeInternal(False, True)
+                    Catch ex As Exception
+                        MsgBox(ex.Message, MsgBoxStyle.Critical, "CPU 优化失败")
+                        Environment.Exit(-1)
+                    End Try
+                    Environment.Exit(Changed) '返回成功调整的调度参数数量
                 End If
             End If
             '初始化文件结构

@@ -36,6 +36,10 @@ Public Class MyPageRight
             If _PageState = value Then Return
             _PageState = value
             Logger.Trace($"页面状态切换为 {value}")
+            '页面内容显示时自动翻译界面文本
+            If value = PageStates.ContentEnter OrElse value = PageStates.ContentStay Then
+                RunInUi(Sub() LangTrTree(Me))
+            End If
         End Set
     End Property
 

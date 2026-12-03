@@ -28,11 +28,15 @@ Public Module ModWatcher
         McLaunchLog("[全局] 出现运行中的 Minecraft")
         HasRunningMinecraft = True
         FrmMain.BtnExtraShutdown.ShowRefresh()
+        '自动录屏
+        ModScreenRecorder.OnMinecraftStart()
     End Sub
     Private Sub MinecraftStop(TriggerLauncherShutdown As Boolean)
         McLaunchLog("[全局] 已无运行中的 Minecraft")
         HasRunningMinecraft = False
         FrmMain.BtnExtraShutdown.ShowRefresh()
+        '停止录屏
+        ModScreenRecorder.OnMinecraftStop()
         '音乐播放
         If Settings.Get(Of Boolean)("UiMusicStop") Then
             RunInUi(Sub() If MusicResume() Then Logger.Info("已根据设置，在结束后开始音乐播放"))

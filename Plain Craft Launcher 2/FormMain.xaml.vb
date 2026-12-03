@@ -256,6 +256,10 @@ Public Class FormMain
             End If
         End If
         'PCL WE 专属更新日志（内测版与正式版都展示）
+        If LastVersion < 418 Then 'WCL beta1.2.1
+            FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "新增：纪念碑！收起电子情书与默哀，为曾为 MC 社区做出过贡献却已离去的人留下一席之地（位于「更多」菜单）"))
+            FeatureList.Add(New KeyValuePair(Of Integer, String)(1, "新增：纪念碑首期收录 零雾05_Fogg05（零雾构想 材质包作者）与 猪神·血神（Technoblade）"))
+        End If
         If LastVersion < 417 Then 'WCL beta1.2-intest
             FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "新增：唱片机！右下角常驻一个唱片按钮，单击即可呼出「唱片编辑」页面，支持单曲播放、随机 / 列表 / 循环三种播放模式，以及暂停与进度拖动"))
             FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "新增：唱片编辑页可以导入自己的歌曲，还能为每张唱片单独设置图标；内置素材位于 PCL\musicassets，自定义唱片位于 PCL\Jukebox"))
@@ -369,6 +373,11 @@ Public Class FormMain
     End Sub
     Private Sub FormMain_Loaded(sender As Object, e As RoutedEventArgs) Handles Me.Loaded
         ApplicationStartTick = GetTimeMs()
+        '加载语言包
+        If Settings.Get(Of Boolean)("LangEnabled") Then
+            LangLoad(Settings.Get(Of String)("LangSelected"))
+            LangApplyUi()
+        End If
         Handle = New WindowInteropHelper(Me).Handle
         '读取设置
         UpdateBackgroundAndTitleBar()
@@ -500,27 +509,27 @@ Public Class FormMain
             End Try
             '上报
             Telemetry("启动")
-            'WCL 欢迎弹窗（每次重新编译后显示一次）
+            'WCL 欢迎弹窗（仅首次启动显示一次，标记存于 setup.ini）
             '欢迎弹窗优先级最高，必须先于其他所有弹窗展示
-            If Settings.Get(Of String)("SystemWelcomeShown") <> ModMigration.GetCompileStamp() Then
+            If Settings.Get(Of String)("SystemWelcomeShown") = "" Then
                 MyMsgBox("这里是来自 Hedwig 的 PCL 改版——PCL WE（WCL）！" & vbCrLf & "欢迎来 GitHub 改进~", "欢迎使用 PCL WE",
                          "谢谢海德薇", "打开 GitHub",
                          Button2Action:=Sub() OpenWebsite("https://github.com/Hedwig207/WCL1"),
                          IsBlue:=True)
-                Settings.Set("SystemWelcomeShown", ModMigration.GetCompileStamp())
+                Settings.Set("SystemWelcomeShown", "1")
             End If
-            '当前版本说明（每次重新编译后显示一次）
-            If Settings.Get(Of String)("SystemVersionNoteShown") <> ModMigration.GetCompileStamp() Then
+            '当前版本说明（仅首次启动显示一次，标记存于 setup.ini）
+            If Settings.Get(Of String)("SystemVersionNoteShown") = "" Then
                 MyMsgBox("当前版本：" & VersionBaseName & "（版本号 " & VersionCode & "，" & BuildTypeDisplay & "）" & vbCrLf &
                          "PCL WE 完全开源，全部功能都可以直接使用和修改，不需要任何额外密钥。" & vbCrLf &
                          "欢迎来 GitHub 提改进、反馈问题~", "当前版本说明",
                          "我知道了", "打开 GitHub",
                          Button2Action:=Sub() OpenWebsite("https://github.com/Hedwig207/WCL1"),
                          IsBlue:=True)
-                Settings.Set("SystemVersionNoteShown", ModMigration.GetCompileStamp())
+                Settings.Set("SystemVersionNoteShown", "1")
             End If
-            '重要事项声明（每次重新编译后显示一次）
-            If Settings.Get(Of String)("SystemImportantNoteShown") <> ModMigration.GetCompileStamp() Then
+            '重要事项声明（仅首次启动显示一次，标记存于 setup.ini）
+            If Settings.Get(Of String)("SystemImportantNoteShown") = "" Then
                 MyMsgBox("使用 PCL WE 前，请先了解以下重要事项：" & vbCrLf & vbCrLf &
                          "【需要自行配置】" & vbCrLf &
                          "- CurseForge 下载：需先在【设置 → 系统 → 开源版密钥】中填入自己的 CurseForge API Key" & vbCrLf &
@@ -533,10 +542,12 @@ Public Class FormMain
                          "- 百宝箱的「搜索文件夹」会扫描所有磁盘，耗时较长，检测期间可以正常使用启动器" & vbCrLf & vbCrLf &
                          "PCL WE 完全开源，以上限制均可自行修改源码解除。",
                          "重要事项", "我已了解", IsBlue:=True)
-                Settings.Set("SystemImportantNoteShown", ModMigration.GetCompileStamp())
+                Settings.Set("SystemImportantNoteShown", "1")
             End If
             '检查并迁移磁盘上的 Minecraft 文件夹与旧 PCL 配置（检测弹窗始终置于最后一个）
             ModMigration.ScanAndMigrate()
+            '启动时自动检查更新（依据设置中的更新模式执行，后台线程静默进行）
+            UpdateCheckAutomatic()
         End Sub, "初始化", ThreadPriority.Lowest)
 
         Logger.Info($"第三阶段加载用时：{GetTimeMs() - ApplicationStartTick} ms")
@@ -1325,11 +1336,14 @@ Public Class FormMain
         SetupUI = 2
         SetupSystem = 3
         LinkMain = 0
-        OtherHelp = 0
-        OtherAbout = 1
-        OtherTest = 2
-        OtherBugReport = 3
-        OtherJukebox = 5
+        OtherLanguage = 0
+        OtherHelp = 1
+        OtherAbout = 2
+        OtherTest = 3
+        OtherBugReport = 4
+        OtherJukebox = 6
+        OtherMemorial = 7
+        OtherMemoryWall = 8
         InstanceOverall = 0
         InstanceSetup = 1
         InstanceModify = 2

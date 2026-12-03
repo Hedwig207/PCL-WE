@@ -122,7 +122,7 @@ Public Module ModJukebox
     ''' </summary>
     Public Function JukeboxAutoDownload() As Boolean
         Const Repo As String = "Hedwig207/PCL-WE"
-        Const BasePath As String = "WCL/musicassets"
+        Const BasePath As String = "musicassets"
         Try
             Dim Folder As String = JukeboxFolderGet()
             DirectoryUtils.Create(Folder & "music\")

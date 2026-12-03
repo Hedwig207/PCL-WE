@@ -1,4 +1,5 @@
 Imports System.Runtime.InteropServices
+Imports System.Windows.Threading
 
 Public Class PageOtherTest
 
@@ -8,6 +9,17 @@ Public Class PageOtherTest
         IsLoaded = True
         TextDownloadFolder.Text = Paths.Base & "PCL\Downloads\"
         SettingService.RefreshSettings(CheckImeFix)
+        SettingService.RefreshSettings(ComboScreenQuality)
+        SettingService.RefreshSettings(ComboScreenFps)
+        SettingService.RefreshSettings(CheckScreenAuto)
+        '录屏工具：显示保存目录，启动状态刷新
+        Dim ScreenFolder As String = ModScreenRecorder.CurrentSaveFolder
+        TextScreenFolder.Text = ScreenFolder
+        RefreshScreenStatus()
+        ScreenStatusTimer = New DispatcherTimer()
+        ScreenStatusTimer.Interval = TimeSpan.FromMilliseconds(500)
+        AddHandler ScreenStatusTimer.Tick, Sub() RefreshScreenStatus()
+        ScreenStatusTimer.Start()
         PanBack.ScrollToHome()
     End Sub
 
@@ -49,6 +61,13 @@ Public Class PageOtherTest
     ''' </summary>
     Private Sub BtnMemory_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnMemory.Click
         RunInThread(Sub() MemoryOptimize(True))
+    End Sub
+
+    ''' <summary>
+    ''' 优化工具 · CPU 调度优化。
+    ''' </summary>
+    Private Sub BtnCpu_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnCpu.Click
+        RunInThread(Sub() CpuOptimize())
     End Sub
 
     ''' <summary>
@@ -312,7 +331,8 @@ Public Class PageOtherTest
                     Logger.Warn(ex, "内存优化失败")
                 End Try
                 Dim RamAfter As Long = CLng(My.Computer.Info.AvailablePhysicalMemory)
-                Dim FreedG As Double = Math.Max(0.0, (RamAfter - RamBefore) / 1024 / 1024)
+                '差值单位为字节，换算三次得到 GB，避免把 MB 数字误标为 G
+                Dim FreedG As Double = Math.Max(0.0, (RamAfter - RamBefore) / 1024 / 1024 / 1024)
                 Hint("内存优化完成，可用内存增加了 " & FreedG.ToString("0.00") & " G，目前剩余内存 " & Math.Round(RamAfter / 1024 / 1024 / 1024, 1) & " G！" & vbCrLf & "以管理员权限运行可获得更彻底的优化效果。", HintType.Green)
                 Return
             End If
@@ -368,6 +388,104 @@ Public Class PageOtherTest
         End Try
         If ShowHint Then Hint("内存优化完成！", HintType.Green)
     End Sub
+
+    ''' <summary>
+    ''' 百宝箱 · CPU 调度优化。
+    ''' 将当前进程的优先级提升，并在管理员权限下调整系统的调度参数，优化时间片分配与响应速度。
+    ''' </summary>
+    Public Shared Sub CpuOptimize()
+        '重复触发时直接忽略，避免重复执行与重复提示
+        If Not TryBeginOperation("CPU优化") Then
+            Hint("CPU 优化正在进行中，请稍候……", HintType.Blue)
+            Return
+        End If
+        Try
+            Hint("正在进行 CPU 调度优化……", HintType.Blue)
+            Dim Changed As Integer = -1
+            Try
+                '以管理员权限重新运行本程序并执行优化，通过退出码返回成功调整的任务项数量
+                Changed = RunAsAdmin("--cpu")
+            Catch ex As Exception
+                Logger.Warn(ex, "CPU 优化未能获取管理员权限，将使用普通权限继续优化")
+            End Try
+            If Changed < 0 Then
+                '未获得管理员权限，退回当前进程内的优化
+                Try
+                    Changed = CpuOptimizeInternal(False)
+                Catch ex As Exception
+                    Logger.Warn(ex, "CPU 优化失败")
+                End Try
+                Hint("CPU 优化完成，已调整 " & Changed & " 项调度参数。" & vbCrLf & "以管理员权限运行可获得更彻底的优化效果。", HintType.Green)
+                Return
+            End If
+            Hint("CPU 优化完成，已调整 " & Changed & " 项调度参数！", HintType.Green)
+        Finally
+            EndOperation("CPU优化")
+        End Try
+    End Sub
+
+    ''' <summary>
+    ''' 执行 CPU 调度优化的实际工作。
+    ''' 返回成功调整的调度参数数量。
+    ''' SystemWide 为 True 时表示以管理员权限执行，可额外调整系统级调度参数与游戏进程优先级。
+    ''' </summary>
+    Public Shared Function CpuOptimizeInternal(ShowHint As Boolean, Optional SystemWide As Boolean = False) As Integer
+        Dim Changed As Integer = 0
+        Try
+            '提升当前进程优先级，让启动器与游戏的响应更稳定
+            Dim CurrentProcess As Process = Process.GetCurrentProcess()
+            Try
+                If CurrentProcess.PriorityClass = ProcessPriorityClass.Normal Then
+                    CurrentProcess.PriorityClass = ProcessPriorityClass.AboveNormal
+                    Changed += 1
+                End If
+            Catch ex As Exception
+                Logger.Warn(ex, "提升进程优先级失败")
+            End Try
+            Try
+                CurrentProcess.PriorityBoostEnabled = True
+                Changed += 1
+            Catch ex As Exception
+                Logger.Warn(ex, "启用优先级提升失败")
+            End Try
+        Catch ex As Exception
+            Logger.Warn(ex, "获取当前进程失败")
+        End Try
+        If SystemWide Then
+            '以管理员身份调整系统调度参数：让 Windows 给予前台进程更短的调度时间片，提升交互响应速度
+            Try
+                Dim CurrentValue As Integer = CInt(RegistryUtils.TryRead("HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", -1))
+                If CurrentValue <> 38 Then
+                    RegistryUtils.Write("HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 38)
+                    Changed += 1
+                End If
+            Catch ex As Exception
+                Logger.Warn(ex, "调整系统调度参数失败")
+            End Try
+            '提升所有正在运行的 Java（Minecraft）进程的优先级，避免后台任务抢占游戏性能
+            Try
+                For Each Proc In Process.GetProcesses()
+                    Try
+                        If Not (Proc.ProcessName.StartsWithF("java", True)) Then Continue For
+                        If Proc.PriorityClass < ProcessPriorityClass.High Then
+                            Proc.PriorityClass = ProcessPriorityClass.High
+                            Changed += 1
+                        End If
+                        Proc.PriorityBoostEnabled = True
+                    Catch
+                    End Try
+                    Try
+                        Proc.Dispose()
+                    Catch
+                    End Try
+                Next
+            Catch ex As Exception
+                Logger.Warn(ex, "提升游戏进程优先级失败")
+            End Try
+        End If
+        If ShowHint Then Hint("CPU 优化完成，已调整 " & Changed & " 项调度参数！", HintType.Green)
+        Return Changed
+    End Function
 
     ''' <summary>
     ''' 启用内存优化所需的系统权限（需要管理员身份，否则静默失败）。
@@ -830,6 +948,87 @@ Public Class PageOtherTest
     Private Declare Function LookupPrivilegeValue Lib "advapi32.dll" (lpSystemName As String, lpName As String, ByRef lpLuid As LUID) As Boolean
     Private Declare Function AdjustTokenPrivileges Lib "advapi32.dll" (TokenHandle As IntPtr, DisableAllPrivileges As Boolean, ByRef NewState As TOKEN_PRIVILEGES, BufferLength As Integer, ByRef PreviousState As TOKEN_PRIVILEGES, ByRef ReturnLength As Integer) As Boolean
     Private Declare Function CloseHandle Lib "kernel32" (hObject As IntPtr) As Boolean
+
+#End Region
+
+#Region "录屏工具"
+
+    ''' <summary>
+    ''' 录屏状态刷新计时器。
+    ''' </summary>
+    Private ScreenStatusTimer As DispatcherTimer = Nothing
+
+    ''' <summary>
+    ''' 页面卸载时停止录屏状态刷新。
+    ''' </summary>
+    Private Sub PageTest_Unloaded(sender As Object, e As RoutedEventArgs) Handles Me.Unloaded
+        If ScreenStatusTimer IsNot Nothing Then
+            ScreenStatusTimer.Stop()
+            ScreenStatusTimer = Nothing
+        End If
+    End Sub
+
+    ''' <summary>
+    ''' 刷新录屏工具的界面状态。
+    ''' </summary>
+    Private Sub RefreshScreenStatus()
+        If ModScreenRecorder.IsRecording Then
+            TextScreenStatus.Text = "正在录制 " & FormatDuration(ModScreenRecorder.CurrentMilliseconds) & " · " & ModScreenRecorder.GetTargetSize().Width & "×" & ModScreenRecorder.GetTargetSize().Height & " · " & ModScreenRecorder.GetFps() & " FPS"
+            BtnScreenRecord.Text = "停止并保存录屏"
+            BtnScreenRecord.ColorType = MyButton.ColorState.Highlight
+        Else
+            TextScreenStatus.Text = "未在录制"
+            BtnScreenRecord.Text = "开始录屏"
+            BtnScreenRecord.ColorType = MyButton.ColorState.Normal
+        End If
+    End Sub
+
+    ''' <summary>
+    ''' 把毫秒格式化为可读时长（mm:ss 或 h:mm:ss）。
+    ''' </summary>
+    Private Shared Function FormatDuration(Milliseconds As Long) As String
+        Dim TotalSeconds As Long = Milliseconds \ 1000
+        Dim Hours As Long = TotalSeconds \ 3600
+        Dim Minutes As Long = (TotalSeconds Mod 3600) \ 60
+        Dim Seconds As Long = TotalSeconds Mod 60
+        If Hours > 0 Then
+            Return $"{Hours}:{Minutes.ToString("D2")}:{Seconds.ToString("D2")}"
+        End If
+        Return $"{Minutes.ToString("D2")}:{Seconds.ToString("D2")}"
+    End Function
+
+    ''' <summary>
+    ''' 开始 / 停止录屏。
+    ''' </summary>
+    Private Sub BtnScreenRecord_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnScreenRecord.Click
+        If Not TryBeginOperation("录屏") Then
+            Hint("正在处理录屏操作，请稍候……", HintType.Blue)
+            Return
+        End If
+        Try
+            ModScreenRecorder.ToggleRecording()
+        Finally
+            EndOperation("录屏")
+        End Try
+        RefreshScreenStatus()
+    End Sub
+
+    ''' <summary>
+    ''' 选择录屏保存文件夹。
+    ''' </summary>
+    Private Sub BtnScreenFolder_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnScreenFolder.Click
+        Dim NewFolder = Dialogs.SelectFolder("选择录屏保存文件夹", False).FirstOrDefault
+        If String.IsNullOrEmpty(NewFolder) Then Return
+        Settings.Set("ToolScreenRecPath", NewFolder)
+        TextScreenFolder.Text = NewFolder
+    End Sub
+
+    ''' <summary>
+    ''' 打开录屏文件夹。
+    ''' </summary>
+    Private Sub BtnScreenOpenFolder_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnScreenOpenFolder.Click
+        ModScreenRecorder.OpenSaveFolder()
+    End Sub
 
 #End Region
 

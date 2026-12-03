@@ -14,8 +14,16 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="14" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="8" />
                             <RowDefinition Height="35" />
-                            <RowDefinition Height="10" />
+                            <RowDefinition Height="16" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="8" />
+                            <RowDefinition Height="35" />
+                            <RowDefinition Height="16" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="8" />
                             <RowDefinition Height="35" />
                             <RowDefinition Height="16" />
                             <RowDefinition Height="Auto" />
@@ -30,14 +38,27 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="7" Text="海德薇塞进去的一些奇奇怪怪的功能，有的时候还真有点用！" FontSize="12" Opacity="0.65" TextWrapping="Wrap" />
-                        <local:MyButton x:Name="BtnLuck" Text="今日人品" Grid.Row="2" Grid.Column="0" Height="35" ColorType="Normal" />
-                        <local:MyButton x:Name="BtnMemory" Text="内存优化" Grid.Row="2" Grid.Column="2" Height="35" ColorType="Normal" />
-                        <local:MyButton x:Name="BtnClear" Text="清理游戏垃圾" Grid.Row="2" Grid.Column="4" Height="35" ColorType="Normal" />
-                        <local:MyButton x:Name="BtnSearch" Text="搜索文件夹" Grid.Row="2" Grid.Column="6" Height="35" ColorType="Normal" />
-                        <local:MyButton x:Name="BtnPack" Text="一键打包" Grid.Row="4" Grid.Column="0" Height="35" ColorType="Normal" />
-                        <local:MyButton x:Name="BtnImport" Text="一键导入" Grid.Row="4" Grid.Column="2" Height="35" ColorType="Normal" />
-                        <local:MyButton x:Name="BtnDontClick" Text="千万别点" Grid.Row="4" Grid.Column="6" Height="35" ColorType="Red" />
-                        <local:MyCheckBox x:Name="CheckImeFix" Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="7" Height="22" Margin="-1,0,0,0"
+                        <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="7" Orientation="Horizontal">
+                            <Border Width="4" Height="14" CornerRadius="2" Background="{DynamicResource ColorBrush4}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock Text="优化工具" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <local:MyButton x:Name="BtnMemory" Text="内存优化" Grid.Row="4" Grid.Column="0" Height="35" ColorType="Normal" />
+                        <local:MyButton x:Name="BtnCpu" Text="CPU 调度优化" Grid.Row="4" Grid.Column="2" Height="35" ColorType="Normal" />
+                        <local:MyButton x:Name="BtnClear" Text="清理游戏垃圾" Grid.Row="4" Grid.Column="4" Height="35" ColorType="Normal" />
+                        <local:MyButton x:Name="BtnSearch" Text="搜索文件夹" Grid.Row="4" Grid.Column="6" Height="35" ColorType="Normal" />
+                        <StackPanel Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="7" Orientation="Horizontal">
+                            <Border Width="4" Height="14" CornerRadius="2" Background="{DynamicResource ColorBrush4}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock Text="游戏打包" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <local:MyButton x:Name="BtnPack" Text="一键打包" Grid.Row="8" Grid.Column="0" Height="35" ColorType="Normal" />
+                        <local:MyButton x:Name="BtnImport" Text="一键导入" Grid.Row="8" Grid.Column="2" Height="35" ColorType="Normal" />
+                        <StackPanel Grid.Row="10" Grid.Column="0" Grid.ColumnSpan="7" Orientation="Horizontal">
+                            <Border Width="4" Height="14" CornerRadius="2" Background="{DynamicResource ColorBrush4}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock Text="无用小玩意" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <local:MyButton x:Name="BtnLuck" Text="今日人品" Grid.Row="12" Grid.Column="0" Height="35" ColorType="Normal" />
+                        <local:MyButton x:Name="BtnDontClick" Text="千万别点" Grid.Row="12" Grid.Column="2" Height="35" ColorType="Red" />
+                        <local:MyCheckBox x:Name="CheckImeFix" Grid.Row="14" Grid.Column="0" Grid.ColumnSpan="7" Height="22" Margin="-1,0,0,0"
                                           Text="MC 输入法修复：游戏窗口内锁定英文输入法，避免按 Shift 时卡输入；按 T 或 / 打开聊天框后可正常切换"
                                           local:SettingService.Key="ToolImeFix" />
                     </Grid>
@@ -71,6 +92,65 @@
                             <StackPanel Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right">
                                 <local:MyButton x:Name="BtnDownload" Text="开始下载" Width="100" Height="35" ColorType="Highlight" />
                                 <local:MyButton x:Name="BtnOpenFolder" Text="打开文件夹" Width="100" Height="35" Margin="10,0,0,0" ColorType="Normal" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </local:MyCard>
+            <local:MyCard Margin="0,0,0,15" Title="录屏工具">
+                    <StackPanel Margin="21,40,21,16">
+                        <TextBlock Text="参考 OBS 设计的屏幕录制工具：可手动开始/停止录屏，也可在打开 Minecraft 时自动开始录制、游戏退出时自动停止。视频以 MJPEG AVI 格式保存，可用大多数播放器直接播放。" FontSize="12" Opacity="0.65" TextWrapping="Wrap" Margin="0,0,15,15" />
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="12" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="12" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="12" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="12" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="16" />
+                                <RowDefinition Height="35" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="80" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="清晰度" VerticalAlignment="Center" />
+                            <local:MyComboBox x:Name="ComboScreenQuality" Grid.Row="0" Grid.Column="1" Height="35"
+                                              local:SettingService.Key="ToolScreenRecQuality" HorizontalAlignment="Stretch">
+                                <local:MyComboBoxItem local:SettingService.Value="0" Content="1080P · 高质量 (1920×1080)" ToolTip="以 1080P 分辨率录制，画质最好，文件较大" />
+                                <local:MyComboBoxItem local:SettingService.Value="1" Content="720P · 均衡 (1280×720)" ToolTip="以 720P 分辨率录制，画质与文件大小均衡" />
+                                <local:MyComboBoxItem local:SettingService.Value="2" Content="540P · 流畅 (960×540)" ToolTip="以 540P 分辨率录制，文件较小" />
+                                <local:MyComboBoxItem local:SettingService.Value="3" Content="屏幕原生分辨率" ToolTip="以屏幕当前分辨率完整录制，画质最佳" />
+                            </local:MyComboBox>
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="帧率" VerticalAlignment="Center" />
+                            <local:MyComboBox x:Name="ComboScreenFps" Grid.Row="2" Grid.Column="1" Height="35"
+                                              local:SettingService.Key="ToolScreenRecFps" HorizontalAlignment="Stretch">
+                                <local:MyComboBoxItem local:SettingService.Value="60" Content="60 FPS · 丝滑" ToolTip="帧率最高，画面最流畅，文件较大" />
+                                <local:MyComboBoxItem local:SettingService.Value="30" Content="30 FPS · 流畅" ToolTip="常见帧率，兼顾流畅度与文件大小" />
+                                <local:MyComboBoxItem local:SettingService.Value="20" Content="20 FPS · 省空间" ToolTip="较低的帧率，文件较小" />
+                            </local:MyComboBox>
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="自动录屏" VerticalAlignment="Center" />
+                            <local:MyCheckBox x:Name="CheckScreenAuto" Grid.Row="4" Grid.Column="1" Height="22" Margin="-1,0,0,0"
+                                              Text="打开 Minecraft 时自动开始录制，游戏退出时自动停止"
+                                              local:SettingService.Key="ToolScreenRecAuto" />
+                            <TextBlock Grid.Row="6" Grid.Column="0" Text="保存位置" VerticalAlignment="Center" />
+                            <Grid Grid.Row="6" Grid.Column="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="75" />
+                                </Grid.ColumnDefinitions>
+                                <local:MyTextBox x:Name="TextScreenFolder" Grid.Column="0" Height="35" VerticalContentAlignment="Center" IsReadOnly="True" />
+                                <local:MyButton x:Name="BtnScreenFolder" Grid.Column="2" Text="选择" Height="35" ColorType="Normal" />
+                            </Grid>
+                            <TextBlock Grid.Row="8" Grid.Column="0" Text="状态" VerticalAlignment="Center" />
+                            <TextBlock x:Name="TextScreenStatus" Grid.Row="8" Grid.Column="1" VerticalAlignment="Center" Text="未在录制" FontSize="12" Opacity="0.65" />
+                            <StackPanel Grid.Row="10" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                                <local:MyButton x:Name="BtnScreenRecord" Text="开始录屏" Width="120" Height="35" ColorType="Highlight" />
+                                <local:MyButton x:Name="BtnScreenOpenFolder" Text="打开录屏文件夹" Width="130" Height="35" Margin="10,0,0,0" ColorType="Normal" />
                             </StackPanel>
                         </Grid>
                     </StackPanel>

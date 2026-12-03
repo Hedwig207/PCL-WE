@@ -14,6 +14,8 @@ Public Class MyPageLeft
     Public Shared ReadOnly AnimatedControlProperty As DependencyProperty = DependencyProperty.Register("AnimatedControl", GetType(String), GetType(MyPageLeft), New PropertyMetadata(Nothing))
 
     Public Sub TriggerShowAnimation()
+        '页面显示时自动翻译界面文本
+        LangTrTree(Me)
         If AnimatedControl Is Nothing Then
             '缩放动画
             If TypeOf RenderTransform IsNot ScaleTransform Then

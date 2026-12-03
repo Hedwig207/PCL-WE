@@ -5,6 +5,7 @@ Public Class PageOtherLeft
     Private Sub PageOtherLeft_Loaded(sender As Object, e As RoutedEventArgs) Handles Me.Loaded
         '是否处于隐藏的子页面
         Dim IsHiddenPage As Boolean = False
+        If ItemLanguage.Checked AndAlso Not Settings.Get(Of Boolean)("LangEnabled") Then IsHiddenPage = True
         If ItemHelp.Checked AndAlso Settings.Get(Of Boolean)("UiHiddenOtherHelp") Then IsHiddenPage = True
         If ItemAbout.Checked AndAlso Settings.Get(Of Boolean)("UiHiddenOtherAbout") Then IsHiddenPage = True
         If ItemTest.Checked AndAlso Settings.Get(Of Boolean)("UiHiddenOtherTest") Then IsHiddenPage = True
@@ -15,9 +16,13 @@ Public Class PageOtherLeft
         IsLoad = True
         '刷新子页面隐藏情况
         PageSetupUI.HiddenRefresh()
+        '应用当前语言
+        LangApplyUi()
         '选择第一个未被禁用的子页面
         If IsPageSwitched Then Return
-        If Not Settings.Get(Of Boolean)("UiHiddenOtherHelp") Then
+        If Settings.Get(Of Boolean)("LangEnabled") Then
+            ItemLanguage.SetChecked(True, False, False)
+        ElseIf Not Settings.Get(Of Boolean)("UiHiddenOtherHelp") Then
             ItemHelp.SetChecked(True, False, False)
         ElseIf Not Settings.Get(Of Boolean)("UiHiddenOtherAbout") Then
             ItemAbout.SetChecked(True, False, False)
@@ -40,7 +45,9 @@ Public Class PageOtherLeft
     Public Sub New()
         InitializeComponent()
         '选择第一个未被禁用的子页面
-        If Not Settings.Get(Of Boolean)("UiHiddenOtherHelp") Then
+        If Settings.Get(Of Boolean)("LangEnabled") Then
+            PageID = FormMain.PageSubType.OtherLanguage
+        ElseIf Not Settings.Get(Of Boolean)("UiHiddenOtherHelp") Then
             PageID = FormMain.PageSubType.OtherHelp
         ElseIf Not Settings.Get(Of Boolean)("UiHiddenOtherAbout") Then
             PageID = FormMain.PageSubType.OtherAbout
@@ -54,7 +61,7 @@ Public Class PageOtherLeft
     ''' <summary>
     ''' 勾选事件改变页面。
     ''' </summary>
-    Private Sub PageCheck(sender As FrameworkElement, e As RouteEventArgs) Handles ItemAbout.Check, ItemHelp.Check, ItemTest.Check, ItemBugReport.Check, ItemJukebox.Check
+    Private Sub PageCheck(sender As FrameworkElement, e As RouteEventArgs) Handles ItemLanguage.Check, ItemAbout.Check, ItemHelp.Check, ItemTest.Check, ItemBugReport.Check, ItemJukebox.Check, ItemMemorial.Check, ItemMemoryWall.Check
         '尚未初始化控件属性时，sender.Tag 为 Nothing，会导致切换到页面 0
         '若使用 IsLoaded，则会导致模拟点击不被执行（模拟点击切换页面时，控件的 IsLoaded 为 False）
         If sender.Tag IsNot Nothing Then PageChange(Val(sender.Tag))
@@ -63,6 +70,9 @@ Public Class PageOtherLeft
     Public Function PageGet(Optional ID As FormMain.PageSubType = -1)
         If ID = -1 Then ID = PageID
         Select Case ID
+            Case FormMain.PageSubType.OtherLanguage
+                If FrmOtherLanguage Is Nothing Then FrmOtherLanguage = New PageOtherLanguage
+                Return FrmOtherLanguage
             Case FormMain.PageSubType.OtherHelp
                 If FrmOtherHelp Is Nothing Then FrmOtherHelp = New PageOtherHelp
                 Return FrmOtherHelp
@@ -78,6 +88,12 @@ Public Class PageOtherLeft
             Case FormMain.PageSubType.OtherJukebox
                 If FrmOtherJukebox Is Nothing Then FrmOtherJukebox = New PageOtherJukebox
                 Return FrmOtherJukebox
+            Case FormMain.PageSubType.OtherMemorial
+                If FrmOtherMemorial Is Nothing Then FrmOtherMemorial = New PageOtherMemorial
+                Return FrmOtherMemorial
+            Case FormMain.PageSubType.OtherMemoryWall
+                If FrmOtherMemoryWall Is Nothing Then FrmOtherMemoryWall = New PageOtherMemoryWall
+                Return FrmOtherMemoryWall
             Case Else
                 Throw New Exception("未知的更多子页面种类：" & ID)
         End Select

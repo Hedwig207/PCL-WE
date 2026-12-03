@@ -259,6 +259,8 @@
     <Compile Include="Modules\ModDevelop.vb" />
     <Compile Include="Modules\Minecraft\ModWatcher.vb" />
     <Compile Include="Modules\Minecraft\ModImeFix.vb" />
+    <Compile Include="Modules\Minecraft\ModScreenRecorder.vb" />
+    <Compile Include="Modules\ModLanguage.vb" />
     <Compile Include="Modules\ModSecret.vb" />
     <Compile Include="Modules\ModGlass.vb" />
     <Compile Include="Pages\PageDownload\Resource\PageResource.xaml.vb">
@@ -310,6 +312,9 @@
     </Compile>
     <Compile Include="Pages\PageLink\PageLinkMain.xaml.vb">
       <DependentUpon>PageLinkMain.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\PageOther\PageOtherLanguage.xaml.vb">
+      <DependentUpon>PageOtherLanguage.xaml</DependentUpon>
     </Compile>
     <Compile Include="Pages\PageOther\PageOtherHelpDetail.xaml.vb">
       <DependentUpon>PageOtherHelpDetail.xaml</DependentUpon>
@@ -375,6 +380,12 @@
     </Compile>
     <Compile Include="Pages\PageOther\PageOtherJukebox.xaml.vb">
       <DependentUpon>PageOtherJukebox.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\PageOther\PageOtherMemorial.xaml.vb">
+      <DependentUpon>PageOtherMemorial.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\PageOther\PageOtherMemoryWall.xaml.vb">
+      <DependentUpon>PageOtherMemoryWall.xaml</DependentUpon>
     </Compile>
     <Compile Include="Pages\PageDownload\PageDownloadLeft.xaml.vb">
       <DependentUpon>PageDownloadLeft.xaml</DependentUpon>
@@ -579,6 +590,10 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Pages\PageOther\PageOtherLanguage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Pages\PageOther\PageOtherHelpDetail.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -632,6 +647,14 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\PageOther\PageOtherJukebox.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\PageOther\PageOtherMemorial.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\PageOther\PageOtherMemoryWall.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
@@ -870,6 +893,9 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\Icons\NoIcon.png" />
+    <Resource Include="Images\Icons\Lingwu05.png" />
+    <Resource Include="Images\Icons\Technoblade.png" />
+    <Resource Include="Images\Icons\Brian.png" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\Heads\PCL2.png" />

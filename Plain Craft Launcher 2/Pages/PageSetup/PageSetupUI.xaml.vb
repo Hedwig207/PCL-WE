@@ -470,12 +470,14 @@ Refresh:
             End If
             '更多子页面
             Dim OtherAvaliableCount As Integer = 0
+            If Settings.Get(Of Boolean)("LangEnabled") Then OtherAvaliableCount += 1
             If Not Settings.Get(Of Boolean)("UiHiddenOtherHelp") Then OtherAvaliableCount += 1
             If Not Settings.Get(Of Boolean)("UiHiddenOtherAbout") Then OtherAvaliableCount += 1
             If Not Settings.Get(Of Boolean)("UiHiddenOtherTest") Then OtherAvaliableCount += 1
             If Not Settings.Get(Of Boolean)("UiHiddenOtherFeedback") Then OtherAvaliableCount += 1
             If Not Settings.Get(Of Boolean)("UiHiddenOtherVote") Then OtherAvaliableCount += 1
             If FrmOtherLeft IsNot Nothing Then
+                FrmOtherLeft.ItemLanguage.Visibility = If(Settings.Get(Of Boolean)("LangEnabled"), Visibility.Visible, Visibility.Collapsed)
                 FrmOtherLeft.ItemHelp.Visibility = If(Not HiddenForceShow AndAlso Settings.Get(Of Boolean)("UiHiddenOtherHelp"), Visibility.Collapsed, Visibility.Visible)
                 FrmOtherLeft.ItemBugReport.Visibility = If(Not HiddenForceShow AndAlso Settings.Get(Of Boolean)("UiHiddenOtherFeedback"), Visibility.Collapsed, Visibility.Visible)
                 FrmOtherLeft.ItemVote.Visibility = If(Not HiddenForceShow AndAlso Settings.Get(Of Boolean)("UiHiddenOtherVote"), Visibility.Collapsed, Visibility.Visible)
@@ -485,19 +487,21 @@ Refresh:
                 FrmOtherLeft.PanItem.Visibility = If(OtherAvaliableCount < 2 AndAlso Not HiddenForceShow, Visibility.Collapsed, Visibility.Visible)
             End If
             If OtherAvaliableCount = 1 AndAlso Not HiddenForceShow Then
-                If Not Settings.Get(Of Boolean)("UiHiddenOtherHelp") Then
-                    FrmMain.BtnTitleSelect4.Text = "帮助"
+                If Settings.Get(Of Boolean)("LangEnabled") Then
+                    FrmMain.BtnTitleSelect4.Text = LangText("Other.Language", "语言")
+                ElseIf Not Settings.Get(Of Boolean)("UiHiddenOtherHelp") Then
+                    FrmMain.BtnTitleSelect4.Text = LangText("Other.Help", "帮助")
                 ElseIf Not Settings.Get(Of Boolean)("UiHiddenOtherAbout") Then
-                    FrmMain.BtnTitleSelect4.Text = "关于"
+                    FrmMain.BtnTitleSelect4.Text = LangText("Other.About", "关于")
                 ElseIf Not Settings.Get(Of Boolean)("UiHiddenOtherTest") Then
-                    FrmMain.BtnTitleSelect4.Text = "百宝箱"
+                    FrmMain.BtnTitleSelect4.Text = LangText("Other.Test", "百宝箱")
                 ElseIf Not Settings.Get(Of Boolean)("UiHiddenOtherFeedback") Then
-                    FrmMain.BtnTitleSelect4.Text = "Bug 反馈"
+                    FrmMain.BtnTitleSelect4.Text = LangText("Other.BugReport", "Bug 反馈")
                 Else
-                    FrmMain.BtnTitleSelect4.Text = "新功能投票"
+                    FrmMain.BtnTitleSelect4.Text = LangText("Other.Vote", "新功能投票")
                 End If
             Else
-                FrmMain.BtnTitleSelect4.Text = "更多"
+                FrmMain.BtnTitleSelect4.Text = LangText("Title.Other", "更多")
             End If
             '各个页面的入口
             If FrmMain.PageCurrent = FormMain.PageType.InstanceSelect Then FrmSelectRight.BtnEmptyDownload_Loaded()
