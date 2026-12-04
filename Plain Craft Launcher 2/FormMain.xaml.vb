@@ -256,6 +256,9 @@ Public Class FormMain
             End If
         End If
         'PCL WE 专属更新日志（内测版与正式版都展示）
+        If LastVersion < 419 Then 'WCL Fri-1
+            FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "新增：「更多」中可查看有史以来的全部周五秘密更新记录"))
+        End If
         If LastVersion < 418 Then 'WCL beta1.2.1
             FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "新增：纪念碑！收起电子情书与默哀，为曾为 MC 社区做出过贡献却已离去的人留下一席之地（位于「更多」菜单）"))
             FeatureList.Add(New KeyValuePair(Of Integer, String)(1, "新增：纪念碑首期收录 零雾05_Fogg05（零雾构想 材质包作者）与 猪神·血神（Technoblade）"))
