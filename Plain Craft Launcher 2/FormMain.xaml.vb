@@ -1344,6 +1344,7 @@ Public Class FormMain
         OtherJukebox = 6
         OtherMemorial = 7
         OtherMemoryWall = 8
+        OtherFridaySecret = 9
         InstanceOverall = 0
         InstanceSetup = 1
         InstanceModify = 2

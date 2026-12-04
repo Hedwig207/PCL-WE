@@ -460,6 +460,7 @@ EndHint:
     Public FrmOtherJukebox As PageOtherJukebox
     Public FrmOtherMemorial As PageOtherMemorial
     Public FrmOtherMemoryWall As PageOtherMemoryWall
+    Public FrmOtherFridaySecret As PageOtherFridaySecret
 
     '登录页面声明
     Public FrmLoginLegacy As PageLoginLegacy

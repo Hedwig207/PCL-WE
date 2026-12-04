@@ -138,6 +138,8 @@ Public Class Settings
         New Setting("ToolScreenRecQuality", 1, Source:=Sources.Registry),
         New Setting("ToolScreenRecFps", 30, Source:=Sources.Registry),
         New Setting("ToolScreenRecPath", "", Source:=Sources.Registry),
+        New Setting("SystemFridaySecret", True, Source:=Sources.Registry, OnChanged:=AddressOf ModFridaySecret.OnSettingChanged),
+        New Setting("FridaySecretLast", "", Source:=Sources.Registry),
         New Setting("ToolUpdateRelease", False, Source:=Sources.Registry),
         New Setting("ToolUpdateSnapshot", False, Source:=Sources.Registry),
         New Setting("ToolUpdateReleaseLast", "", Source:=Sources.Registry),

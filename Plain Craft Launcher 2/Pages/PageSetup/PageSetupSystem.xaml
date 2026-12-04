@@ -164,7 +164,21 @@
                     </Grid>
                 </Grid>
             </local:MyCard>
-
+            <local:MyCard Margin="0,0,0,15" Title="周五秘密更新">
+                <StackPanel Margin="25,40,25,17">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="Name" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock VerticalAlignment="Center" HorizontalAlignment="Left" Text="周五彩蛋" Margin="0,0,25,0" />
+                        <local:MyCheckBox Grid.Column="1" Text="开启周五秘密更新" Height="22" VerticalAlignment="Center" x:Name="CheckFridaySecret" local:SettingService.Key="SystemFridaySecret"
+                                          ToolTip="每个周五启动启动器时，都会静默执行一期小彩蛋。不用担心，它们都很好解决——在「更多 → 周五秘密更新」页面中可以查看历次记录与恢复方法。" />
+                    </Grid>
+                    <TextBlock Margin="0,12,0,0" FontSize="12" Opacity="0.6" TextWrapping="Wrap"
+                               Text="开启后在每个周五静默执行彩蛋，不影响正常使用；可以随时在「更多 → 周五秘密更新」中查看有史以来的所有周五秘密更新，并按照上面的说明恢复原样。" />
+                </StackPanel>
+            </local:MyCard>
             <local:MyCard x:Name="CardSecrets" Margin="0,0,0,15" Title="开源版密钥">
                 <StackPanel Margin="25,37,25,12">
                     <Grid>

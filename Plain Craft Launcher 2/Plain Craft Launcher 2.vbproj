@@ -262,6 +262,7 @@
     <Compile Include="Modules\Minecraft\ModScreenRecorder.vb" />
     <Compile Include="Modules\ModLanguage.vb" />
     <Compile Include="Modules\ModSecret.vb" />
+    <Compile Include="Modules\ModFridaySecret.vb" />
     <Compile Include="Modules\ModGlass.vb" />
     <Compile Include="Pages\PageDownload\Resource\PageResource.xaml.vb">
       <DependentUpon>PageResource.xaml</DependentUpon>
@@ -386,6 +387,9 @@
     </Compile>
     <Compile Include="Pages\PageOther\PageOtherMemoryWall.xaml.vb">
       <DependentUpon>PageOtherMemoryWall.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\PageOther\PageOtherFridaySecret.xaml.vb">
+      <DependentUpon>PageOtherFridaySecret.xaml</DependentUpon>
     </Compile>
     <Compile Include="Pages\PageDownload\PageDownloadLeft.xaml.vb">
       <DependentUpon>PageDownloadLeft.xaml</DependentUpon>
@@ -658,6 +662,10 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Pages\PageOther\PageOtherFridaySecret.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Pages\PageDownload\PageDownloadLeft.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -800,6 +808,7 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Resources\Font.ttf" />
+    <Resource Include="Resources\BoxFont.ttf" />
     <None Include="Resources\Help.zip" />
     <None Include="Resources\NAudio.dll" />
   </ItemGroup>
