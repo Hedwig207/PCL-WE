@@ -1,4 +1,4 @@
-Imports System.Windows.Forms
+﻿Imports System.Windows.Forms
 
 Public Class PageLoginLegacy
 
@@ -8,6 +8,16 @@ Public Class PageLoginLegacy
     End Sub
     Private Sub PageLoginLegacy_Loaded(sender As Object, e As RoutedEventArgs) Handles Me.Loaded
         Skin.Loader.Start()
+        RefreshWardrobeEntry()
+    End Sub
+
+    ''' <summary>
+    ''' 已登录 LittleSkin 时显示衣橱快捷入口。
+    ''' </summary>
+    Public Sub RefreshWardrobeEntry()
+        '只有衣橱应用模式才显示衣橱入口
+        BtnWardrobe.Visibility = If(Settings.Get(Of Long)("WardrobeUid") > 0 AndAlso Settings.Get(Of Integer)("LaunchSkinStyle") = 0,
+                                     Visibility.Visible, Visibility.Collapsed)
     End Sub
 
     Public IsReloaded As Boolean = False
@@ -30,6 +40,7 @@ Public Class PageLoginLegacy
             End If
         End If
         IsReloaded = True
+        RefreshWardrobeEntry()
     End Sub
     ''' <summary>
     ''' 获取当前页面的登录信息。
@@ -67,11 +78,20 @@ Public Class PageLoginLegacy
         RunInUi(Sub() PanMain.InvalidateMeasure(), True) '由于 WPF 的 Bug，它不一定会自动更新 HintChinese 的大小（#6627）
     End Sub
     Private Sub Skin_Click() Handles Skin.Click
+        '衣橱应用模式下直接跳转衣橱，传统模式下跳转启动设置
+        If Settings.Get(Of Integer)("LaunchSkinStyle") = 0 Then
+            FrmMain.PageChange(FormMain.PageType.Wardrobe)
+            Return
+        End If
         If (Settings.Get(Of Boolean)("UiHiddenPageSetup") OrElse Settings.Get(Of Boolean)("UiHiddenSetupLaunch")) AndAlso Not PageSetupUI.HiddenForceShow Then
             Hint("启动设置已被禁用！", HintType.Red)
         Else
             FrmMain.PageChange(FormMain.PageType.Setup, FormMain.PageSubType.SetupLaunch) '切换到皮肤设置页面
         End If
+    End Sub
+
+    Private Sub BtnWardrobe_Click(sender As Object, e As EventArgs) Handles BtnWardrobe.Click
+        FrmMain.PageChange(FormMain.PageType.Wardrobe)
     End Sub
 
 End Class

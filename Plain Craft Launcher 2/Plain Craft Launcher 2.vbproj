@@ -1,4 +1,4 @@
-﻿<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
@@ -40,7 +40,6 @@
     <DefineTrace>false</DefineTrace>
     <IncrementalBuild>true</IncrementalBuild>
     <OutputPath>bin\</OutputPath>
-    <DocumentationFile>PCL WE.xml</DocumentationFile>
     <NoWarn>41999,42016,42017,42018,42019,42020,42021,42022,42032,42036,42314</NoWarn>
     <Prefer32Bit>false</Prefer32Bit>
     <CodeAnalysisRuleSet>MinimumRecommendedRules.ruleset</CodeAnalysisRuleSet>
@@ -58,7 +57,6 @@
     <IncrementalBuild>false</IncrementalBuild>
     <Optimize>true</Optimize>
     <OutputPath>bin\</OutputPath>
-    <DocumentationFile>PCL WE.xml</DocumentationFile>
     <NoWarn>41999,42016,42017,42018,42019,42020,42021,42022,42032,42036,42314</NoWarn>
     <Prefer32Bit>false</Prefer32Bit>
     <CodeAnalysisRuleSet>BasicDesignGuidelineRules.ruleset</CodeAnalysisRuleSet>
@@ -103,7 +101,6 @@
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <OutputPath>bin\</OutputPath>
-    <DocumentationFile>PCL WE.xml</DocumentationFile>
     <Optimize>true</Optimize>
     <WarningLevel>1</WarningLevel>
     <NoWarn>41999,42016,42017,42018,42019,42020,42021,42022,42032,42036,42314</NoWarn>
@@ -202,6 +199,7 @@
       <DependentUpon>MyExtraTextButton.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\MyImage.vb" />
+    <Compile Include="Controls\MySkinViewer.vb" />
     <Compile Include="Controls\MyPageRight.vb" />
     <Compile Include="Controls\MyPageLeft.vb" />
     <Compile Include="Controls\MyIconTextButton.xaml.vb">
@@ -363,6 +361,12 @@
     </Compile>
     <Compile Include="Pages\PageSelectLeft.xaml.vb">
       <DependentUpon>PageSelectLeft.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\PageWardrobe.xaml.vb">
+      <DependentUpon>PageWardrobe.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\PageWardrobeLeft.xaml.vb">
+      <DependentUpon>PageWardrobeLeft.xaml</DependentUpon>
     </Compile>
     <Compile Include="Pages\PageLaunch\PageLaunchLeft.xaml.vb">
       <DependentUpon>PageLaunchLeft.xaml</DependentUpon>
@@ -630,6 +634,14 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Pages\PageWardrobe.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\PageWardrobeLeft.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Pages\PageLaunch\PageLaunchLeft.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -802,9 +814,8 @@
   <ItemGroup>
     <Resource Include="Images\icon.ico" />
     <Resource Include="Images\SplashLogo.png" />
-    <Resource Include="Images\DefaultBackground.png" />
-    <Resource Include="Images\DayBackground.png" />
-    <Resource Include="Images\NightBackground.png" />
+    <Resource Include="Images\DayBackground.jpg" />
+    <Resource Include="Images\NightBackground.jpg" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Resources\Font.ttf" />
@@ -1012,7 +1023,9 @@
 
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.VisualBasic.targets" />
-  <Target Name="CopyJukeboxAssets" AfterTargets="Build" Condition="Exists('..\musicassets')">
+  <!-- 仅在 Debug 构建时把内置唱片素材复制到输出目录，便于本地调试；
+       发布（Snapshot / Release）不带这 30 MB 音频，程序首次运行时会从仓库静默下载补齐。 -->
+  <Target Name="CopyJukeboxAssets" AfterTargets="Build" Condition="Exists('..\musicassets') And '$(Configuration)' == 'Debug'">
     <ItemGroup>
       <JukeboxAssetFile Include="..\musicassets\**\*.*" />
     </ItemGroup>

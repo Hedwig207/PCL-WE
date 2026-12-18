@@ -434,6 +434,10 @@ EndHint:
     '联机页面声明
     Public FrmLinkMain As PageLinkMain
 
+    '衣橱页面声明
+    Public FrmWardrobeLeft As PageWardrobeLeft
+    Public FrmWardrobe As PageWardrobe
+
     '下载页面声明
     Public FrmDownloadLeft As PageDownloadLeft
     Public FrmDownloadInstall As PageDownloadInstall

@@ -426,7 +426,7 @@ Module ModGlass
     ''' 当前日夜模式对应的内置壁纸资源路径。
     ''' </summary>
     Private Function DefaultWallpaperPath() As String
-        Return PathImage & If(DayNightNow = 1, "DayBackground.png", "NightBackground.png")
+        Return PathImage & If(DayNightNow = 1, "DayBackground.jpg", "NightBackground.jpg")
     End Function
 
     ''' <summary>
@@ -488,8 +488,8 @@ Module ModGlass
         If Switch = 2 Then
             '手动固定：内置壁纸按上次手动选择的日夜版本，自定义壁纸按上次选中的文件
             If Source = 0 Then
-                If Pick = "Night" Then Return PathImage & "NightBackground.png"
-                If Pick = "Day" Then Return PathImage & "DayBackground.png"
+                If Pick = "Night" Then Return PathImage & "NightBackground.jpg"
+                If Pick = "Day" Then Return PathImage & "DayBackground.jpg"
                 Return DefaultWallpaperPath()
             End If
             If Not String.IsNullOrWhiteSpace(Pick) AndAlso File.Exists(Pick) Then Return Pick
@@ -512,7 +512,7 @@ Module ModGlass
         End If
         If Source = 1 AndAlso All.Any() Then Return RandomOne(All)
         '内置默认壁纸：随机模式下在日间与夜间两张图之间随机，否则按当前模式取图
-        If Switch = 1 Then Return PathImage & If(New Random().Next(0, 2) = 0, "DayBackground.png", "NightBackground.png")
+        If Switch = 1 Then Return PathImage & If(New Random().Next(0, 2) = 0, "DayBackground.jpg", "NightBackground.jpg")
         Return DefaultWallpaperPath()
     End Function
 

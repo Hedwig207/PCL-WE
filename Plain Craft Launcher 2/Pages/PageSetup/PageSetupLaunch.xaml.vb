@@ -1,4 +1,4 @@
-Public Class PageSetupLaunch
+﻿Public Class PageSetupLaunch
 
     Private Sub PageSetupLaunch_Loaded(sender As Object, e As RoutedEventArgs) Handles Me.Loaded
         '重复加载部分
@@ -25,6 +25,7 @@ Public Class PageSetupLaunch
         Try
             SettingService.RefreshSettings(Me)
             UpdateSkinType()
+            UpdateSkinStyle()
             UpdateRamType()
             UpdateJavaList()
         Catch ex As NullReferenceException
@@ -127,6 +128,24 @@ Public Class PageSetupLaunch
                 FrmSetupLaunch.PanSkinChange.Visibility = Visibility.Visible
         End Select
         FrmSetupLaunch.CardSkin.TriggerForceResize()
+    End Sub
+
+    Public Shared Sub UpdateSkinStyle()
+        If FrmLoginLegacy IsNot Nothing Then FrmLoginLegacy.RefreshWardrobeEntry()
+        '切换应用方式后立刻刷新启动页左侧的登录栏
+        Try
+            If FrmLaunchLeft IsNot Nothing Then FrmLaunchLeft.RefreshPage(True, False)
+        Catch ex As Exception
+            Logger.Warn(ex, "刷新启动页登录栏失败")
+        End Try
+        If FrmSetupLaunch Is Nothing Then Return
+        Dim IsLegacy As Boolean = Settings.Get(Of Integer)("LaunchSkinStyle") = 1
+        FrmSetupLaunch.PanSkinLegacy.Visibility = IsLegacy.ToVisibility
+        FrmSetupLaunch.PanSkinWardrobe.Visibility = (Not IsLegacy).ToVisibility
+        FrmSetupLaunch.CardSkin.TriggerForceResize()
+    End Sub
+    Private Sub BtnSkinGoWardrobe_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnSkinGoWardrobe.Click
+        FrmMain.PageChange(FormMain.PageType.Wardrobe)
     End Sub
 
 #End Region

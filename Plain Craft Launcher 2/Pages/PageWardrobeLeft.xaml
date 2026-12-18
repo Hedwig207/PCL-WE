@@ -1,0 +1,17 @@
+<local:MyPageLeft
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:PCL"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" x:Class="PageWardrobeLeft"
+             d:DesignWidth="152" AnimatedControl="PanItem">
+    <StackPanel Margin="0,12,0,0" x:Name="PanItem">
+        <local:MyListItem x:Name="ItemMine" IsScaleAnimationEnabled="False" Checked="True" Tag="0" MinPaddingRight="35" Height="36" VerticalAlignment="Top" Title="我的皮肤" Type="RadioBox"
+                          LogoScale="0.82" Logo="M512 128c-52.9 0-96 43.1-96 96s43.1 96 96 96 96-43.1 96-96-43.1-96-96-96zM448 320c-53 0-96 43-96 96v256c0 53 43 96 96 96h128c53 0 96-43 96-96V416c0-53-43-96-96-96H448zM128 320c-35.3 0-64 28.7-64 64v192c0 35.3 28.7 64 64 64h64c35.3 0 64-28.7 64-64V384c0-35.3-28.7-64-64-64H128zM832 384c-35.3 0-64 28.7-64 64v128c0 35.3 28.7 64 64 64h64c35.3 0 64-28.7 64-64V448c0-35.3-28.7-64-64-64H832z" />
+        <local:MyListItem x:Name="ItemLibrary" IsScaleAnimationEnabled="False" Tag="1" MinPaddingRight="35" Height="36" VerticalAlignment="Top" Title="皮肤库" Type="RadioBox"
+                          LogoScale="0.8" Logo="M364 0h-273C40 0 0 40 0 91v273C0 414 40 455 91 455h273C414 455 455 414 455 364V91C455 40 414 0 364 0zM341 341H113V113h227v227zM933 0h-273C609 0 568 40 568 91v273c0 50 40 91 91 91h273C983 455 1024 414 1024 364V91c0-50-40-91-90-91zM910 341h-227V113h227v227zM364 568h-273C40 568 0 609 0 659v273c0 50 40 91 91 91h273C414 1024 455 983 455 932v-273C455 609 414 568 364 568zM341 910H113v-227h227v227zM933 568h-273c-50 0-91 40-91 91v273c0 50 40 91 91 91h273c50 0 90-40 90-91v-273c0-50-40-90-90-90zM910 910h-227v-227h227v227z" />
+        <local:MyListItem x:Name="ItemAccount" IsScaleAnimationEnabled="False" Tag="2" MinPaddingRight="35" Height="36" VerticalAlignment="Top" Title="我的账号" Type="RadioBox"
+                          LogoScale="0.86" Logo="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+    </StackPanel>
+</local:MyPageLeft>

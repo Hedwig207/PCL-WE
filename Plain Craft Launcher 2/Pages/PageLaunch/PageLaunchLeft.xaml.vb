@@ -1,4 +1,4 @@
-Imports System.Windows.Threading
+﻿Imports System.Windows.Threading
 
 Public Class PageLaunchLeft
 
@@ -286,6 +286,34 @@ Public Class PageLaunchLeft
     End Function
 
     ''' <summary>
+    ''' 是否应当固定使用 LittleSkin 登录页：衣橱应用模式，且当前已登录 LittleSkin 账号。
+    ''' </summary>
+    Public Shared Function IsLittleSkinLoginPreferred() As Boolean
+        If Settings.Get(Of Integer)("LaunchSkinStyle") <> 0 Then Return False
+        Dim IsLoggedIn As Boolean = Settings.Get(Of String)("CacheAuthAccess") <> ""
+        '衣橱里登录过的玩家同样视为 LittleSkin 用户
+        If Not IsLoggedIn AndAlso Settings.Get(Of Long)("WardrobeUid") <= 0 Then Return False
+        If Not IsLoggedIn Then Return True
+        Dim Server As String = Settings.Get(Of String)("CacheAuthServerServer")
+        If Server Is Nothing Then Server = ""
+        Return Server.ToLowerInvariant().Contains("littleskin.cn")
+    End Function
+    ''' <summary>
+    ''' 把指定版本切换为 LittleSkin 登录，已经开启时不重复写入。
+    ''' </summary>
+    Private Shared Sub EnableLittleSkinLogin(Target As McInstance)
+        If Target Is Nothing Then Return
+        Dim AuthServer As String = Settings.Get(Of String)("VersionServerAuthServer", Instance:=Target)
+        If AuthServer Is Nothing Then AuthServer = ""
+        If Settings.Get(Of Integer)("VersionServerLogin", Instance:=Target) = 4 AndAlso
+           AuthServer.ToLowerInvariant().Contains("littleskin.cn") Then Return
+        Settings.Set("VersionServerLogin", 4, Instance:=Target)
+        Settings.Set("VersionServerAuthServer", "https://littleskin.cn/api/yggdrasil", Instance:=Target)
+        Settings.Set("VersionServerAuthRegister", "https://littleskin.cn/auth/register", Instance:=Target)
+        Settings.Set("VersionServerAuthName", "LittleSkin 登录", Instance:=Target)
+    End Sub
+
+    ''' <summary>
     ''' 确认当前显示的子页面正确，并刷新该页面。
     ''' </summary>
     Public Sub RefreshPage(KeepInput As Boolean, Anim As Boolean)
@@ -298,6 +326,12 @@ Public Class PageLaunchLeft
             Settings.Set("LoginPageType", LoginPageType)
         Else
             LoginPageType = Settings.Get(Of Integer)("LoginPageType")
+        End If
+        '衣橱应用模式下，已登录 LittleSkin 时始终显示 LittleSkin 登录页
+        If LoginPageType = 0 AndAlso IsLittleSkinLoginPreferred() Then
+            EnableLittleSkinLogin(McInstanceSelected)
+            LoginPageType = 4
+            Settings.Set("LoginPageType", 4)
         End If
         Select Case LoginPageType
             Case 0 '正版或离线

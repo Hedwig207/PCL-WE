@@ -1,21 +1,63 @@
-﻿<local:MyPageRight x:Class="PageLaunchRight"
+<local:MyPageRight x:Class="PageLaunchRight"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
     xmlns:behaviors="clr-namespace:PCL.Controls.Behaviors"
     xmlns:local="clr-namespace:PCL" PanScroll="PanBack">
-    <local:MyScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="PanBack">
-        <StackPanel Name="PanMain" Margin="25,25,25,10" Grid.IsSharedSizeScope="True">
-            <local:MyHint x:Name="PanHint" RelativeSetup="HintSnapshot" Theme="Blue" CanClose="True" Margin="0,0,0,15"
-                          Text="快照版 WCL 包含尚未正式发布的测试功能，仅限赞助者自己使用。&#xa;请不要随意发给其他人，或是用来制作整合包哦！" />
-            <StackPanel x:Name="PanCustom">
+    <Grid>
+        <local:MyScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="PanBack">
+            <StackPanel Name="PanMain" Margin="25,25,25,10" Grid.IsSharedSizeScope="True">
+                <local:MyHint x:Name="PanHint" RelativeSetup="HintSnapshot" Theme="Blue" CanClose="True" Margin="0,0,0,15"
+                              Text="快照版 WCL 包含尚未正式发布的测试功能，仅限赞助者自己使用。&#xa;请不要随意发给其他人，或是用来制作整合包哦！" />
+                <StackPanel x:Name="PanCustom">
+                </StackPanel>
+                <local:MyCard x:Name="CardSkin" Margin="0,0,0,15" Title="当前皮肤">
+                    <Grid Margin="21,40,21,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                            <Border x:Name="PanSkinPreview" Width="118" Height="166" CornerRadius="6"
+                                    ClipToBounds="True" Background="{DynamicResource ColorBrushGray6}" Cursor="Hand"
+                                    ToolTip="点击放大预览">
+                                <local:MySkinViewer x:Name="ViewerShortcut" IsHitTestVisible="False" />
+                            </Border>
+                            <TextBlock Margin="0,6,0,0" FontSize="11" Opacity="0.5" HorizontalAlignment="Center"
+                                       IsHitTestVisible="False" Text="点击放大预览" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="LabShortcutName" FontSize="14" FontWeight="Bold" TextWrapping="Wrap" />
+                            <TextBlock x:Name="LabShortcutInfo" Margin="0,6,0,0" FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
+                            <WrapPanel Margin="0,12,0,0">
+                                <local:MyButton x:Name="BtnShortcutMine" Height="30" Padding="16,0" Margin="0,0,8,0"
+                                                Text="我的衣橱" ColorType="Highlight" />
+                                <local:MyButton x:Name="BtnShortcutLibrary" Height="30" Padding="16,0" Margin="0,0,8,0"
+                                                Text="皮肤库" ColorType="Normal" />
+                                <local:MyButton x:Name="BtnShortcutAccount" Height="30" Padding="16,0"
+                                                Text="我的角色" ColorType="Normal" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Grid>
+                </local:MyCard>
+                <local:MyCard Margin="0,0,0,15" Title="启动日志" x:Name="PanLog">
+                    <local:MyTextBox x:Name="LabLog" Margin="15,34,15,13" Padding="0,4" IsReadOnly="True" IsUndoEnabled="False"
+                             AcceptsReturn="True" TextWrapping="Wrap" BorderThickness="0" HasBackground="False"
+                             VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" />
+                </local:MyCard>
             </StackPanel>
-            <local:MyCard Margin="0,0,0,15" Title="启动日志" x:Name="PanLog">
-                <local:MyTextBox x:Name="LabLog" Margin="15,34,15,13" Padding="0,4" IsReadOnly="True" IsUndoEnabled="False"
-                         AcceptsReturn="True" TextWrapping="Wrap" BorderThickness="0" HasBackground="False"
-                         VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" />
-            </local:MyCard>
-        </StackPanel>
-    </local:MyScrollViewer>
+        </local:MyScrollViewer>
+        <Grid x:Name="PanSkinMask" Visibility="Collapsed" Background="#7F000000"
+              MouseLeftButtonDown="PanSkinMask_MouseLeftButtonDown">
+            <Border Width="300" Height="420" CornerRadius="8" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="{DynamicResource ColorBrushGray6}" ClipToBounds="True">
+                <Grid>
+                    <local:MySkinViewer x:Name="ViewerPreview" IsHitTestVisible="False" Margin="14,14,14,14" CameraFitPadding="1.16" />
+                    <TextBlock Margin="0,0,12,10" FontSize="11" Opacity="0.5" IsHitTestVisible="False"
+                               Text="点击任意处关闭" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
 </local:MyPageRight>

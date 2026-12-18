@@ -6,11 +6,96 @@ Public Class PageLaunchRight
     Private Sub Init() Handles Me.Loaded
         PanBack.ScrollToHome()
         PanLog.Visibility = ModeDebug.ToVisibility
+        RefreshCurrentSkin()
         '快照版提示
         PanHint.Visibility =
             (BuildType <> BuildTypes.Release AndAlso VersionBranchMain = "Official" AndAlso
              CurrentRank < DonationRank.Rank23 AndAlso Not Settings.Get(Of Boolean)("HintSnapshot")).ToVisibility
     End Sub
+
+#Region "当前皮肤"
+
+    ''' <summary>
+    ''' 本地保存的“当前披风”文件；不存在时表示没有搭配披风。
+    ''' </summary>
+    Private ReadOnly Property CurrentCapeFile As String
+        Get
+            Dim File As String = Paths.AppDataThenName & "CustomCape.png"
+            Return If(FileUtils.Exists(File), File, "")
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 刷新启动页上的当前皮肤预览。
+    ''' </summary>
+    Public Sub RefreshCurrentSkin()
+        If ViewerShortcut Is Nothing Then Return
+        Dim Info = GetCurrentSkinSource()
+        LabShortcutName.Text = Info.Name
+        LabShortcutInfo.Text = Info.Detail
+        ViewerShortcut.ShowSkin(Info.Body, Info.Cape, Info.IsSlim)
+    End Sub
+
+    ''' <summary>
+    ''' 读取本地已应用的皮肤信息，与衣橱页面中的“当前使用的皮肤”保持一致。
+    ''' </summary>
+    Private Function GetCurrentSkinSource() As (Body As String, Cape As String, IsSlim As Boolean, Name As String, Detail As String)
+        Dim Type As Integer = Settings.Get(Of Integer)("LaunchSkinType")
+        Dim SkinFile As String = Paths.AppDataThenName & "CustomSkin.png"
+        Dim CapeFile As String = CurrentCapeFile
+        Dim IsSlim As Boolean = Settings.Get(Of Boolean)("LaunchSkinSlim")
+        Dim CapeTip As String = If(CapeFile = "", "", " · 已搭配披风")
+        If Type = 4 AndAlso FileUtils.Exists(SkinFile) Then
+            Return (SkinFile, CapeFile, IsSlim, "已应用的离线皮肤",
+                    "离线登录时会自动使用该皮肤" & If(IsSlim, " · Alex（纤细）模型", " · Steve 模型") & CapeTip)
+        End If
+        Select Case Type
+            Case 2
+                Return (PathImage & "Skins/Alex.png", CapeFile, True, "默认皮肤（Alex）",
+                        "还没有设置自定义皮肤，可以在衣橱或启动设置中更换。" & CapeTip)
+            Case 3
+                Return (PathImage & "Skins/Steve.png", CapeFile, IsSlim, "正版账号皮肤",
+                        "当前使用正版账号的皮肤，自定义皮肤可在衣橱或启动设置中更换。" & CapeTip)
+            Case Else
+                Return (PathImage & "Skins/Steve.png", CapeFile, IsSlim, "默认皮肤（Steve）",
+                        "还没有设置自定义皮肤，可以在衣橱或启动设置中更换。" & CapeTip)
+        End Select
+    End Function
+
+    Private Sub PanSkinPreview_MouseLeftButtonDown(sender As Object, e As MouseButtonEventArgs) Handles PanSkinPreview.MouseLeftButtonDown
+        If ViewerPreview Is Nothing Then Return
+        '放大前先同步一次，保证看到的就是当前实际使用的皮肤
+        RefreshCurrentSkin()
+        Dim Info = GetCurrentSkinSource()
+        ViewerPreview.ShowSkin(Info.Body, Info.Cape, Info.IsSlim)
+        PanSkinMask.Visibility = Visibility.Visible
+        '遮罩刚显示时布局尚未稳定，强制走一次布局后按最终尺寸校正相机视野
+        PanSkinMask.UpdateLayout()
+        ViewerPreview.FitCamera()
+    End Sub
+
+    Private Sub PanSkinMask_MouseLeftButtonDown(sender As Object, e As MouseButtonEventArgs)
+        PanSkinMask.Visibility = Visibility.Collapsed
+        ViewerPreview.Clear()
+    End Sub
+
+#End Region
+
+#Region "快捷入口"
+
+    Private Sub BtnShortcutMine_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnShortcutMine.Click
+        FrmMain.PageChange(FormMain.PageType.Wardrobe, FormMain.PageSubType.WardrobeMine)
+    End Sub
+
+    Private Sub BtnShortcutLibrary_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnShortcutLibrary.Click
+        FrmMain.PageChange(FormMain.PageType.Wardrobe, FormMain.PageSubType.WardrobeLibrary)
+    End Sub
+
+    Private Sub BtnShortcutAccount_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnShortcutAccount.Click
+        FrmMain.PageChange(FormMain.PageType.Wardrobe, FormMain.PageSubType.WardrobeAccount)
+    End Sub
+
+#End Region
 
 #Region "主页"
 

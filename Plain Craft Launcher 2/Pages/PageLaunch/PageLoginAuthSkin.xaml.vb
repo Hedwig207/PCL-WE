@@ -1,4 +1,4 @@
-Public Class PageLoginAuthSkin
+﻿Public Class PageLoginAuthSkin
 
     Public Sub New()
         InitializeComponent()
@@ -78,6 +78,11 @@ Public Class PageLoginAuthSkin
     End Sub
 
     Private Sub Skin_Click(sender As Object, e As MouseButtonEventArgs) Handles Skin.Click
+        '衣橱应用模式下点击头像直接进入衣橱
+        If Settings.Get(Of Integer)("LaunchSkinStyle") = 0 AndAlso Settings.Get(Of Long)("WardrobeUid") > 0 Then
+            FrmMain.PageChange(FormMain.PageType.Wardrobe)
+            Return
+        End If
         Dim Address As String = If(McInstanceSelected IsNot Nothing, Settings.Get(Of String)("VersionServerAuthRegister", Instance:=McInstanceSelected), Settings.Get(Of String)("CacheAuthServerRegister"))
         If String.IsNullOrEmpty(New ValidateHttp().Validate(Address)) Then OpenWebsite(Address.Replace("/auth/register", "/user/closet"))
     End Sub

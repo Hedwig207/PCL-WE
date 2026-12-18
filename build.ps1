@@ -1,11 +1,17 @@
 # PCL WE - 快速编译脚本
 # 用法：右键此文件 → 使用 PowerShell 运行
 
+param(
+    [switch]$Release
+)
+
 $ErrorActionPreference = "Stop"
 $Host.UI.RawUI.WindowTitle = "PCL WE 快速编译"
 
+$Config = if ($Release) { "Snapshot" } else { "Debug" }
+
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "  PCL WE 快速编译" -ForegroundColor Cyan
+Write-Host "  PCL WE 快速编译（$Config）" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -37,9 +43,14 @@ Write-Host ""
 Write-Host "⚙️  开始编译..." -ForegroundColor Green
 Write-Host ""
 
-& $msbuild $slnPath /p:Configuration=Debug /p:Platform="Any CPU" /v:minimal /m /t:Rebuild
+& $msbuild $slnPath /p:Configuration=$Config /p:Platform="Any CPU" /v:minimal /m /t:Rebuild
 
 if ($LASTEXITCODE -eq 0) {
+    # 发布构建不保留调试符号与 XML 文档，顺手清掉上一次遗留的同类文件
+    if ($Release) {
+        $binDir = Split-Path $exePath -Parent
+        Remove-Item "$binDir\PCL WE.pdb", "$binDir\PCL WE.xml" -Force -ErrorAction SilentlyContinue
+    }
     Write-Host ""
     Write-Host "========================================" -ForegroundColor Green
     Write-Host "  ✅ 编译成功！" -ForegroundColor Green
@@ -47,6 +58,7 @@ if ($LASTEXITCODE -eq 0) {
     Write-Host ""
     Write-Host "输出路径：" -ForegroundColor White
     Write-Host "  $exePath" -ForegroundColor Cyan
+    Write-Host ("  体积：{0:N2} MB" -f ((Get-Item $exePath).Length / 1MB)) -ForegroundColor Cyan
     Write-Host ""
     
     # 询问是否启动

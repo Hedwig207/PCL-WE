@@ -256,6 +256,11 @@ Public Class FormMain
             End If
         End If
         'PCL WE 专属更新日志（内测版与正式版都展示）
+        If LastVersion < 420 Then 'WCL beta1.3-intest
+            FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "新增：衣橱！顶部导航栏新增独立页面，接入 LittleSkin 公开皮肤库，可预览、搜索、筛选社区上传的皮肤，一键设为离线皮肤"))
+            FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "新增：衣橱支持按 Steve / Alex / 披风筛选，并可按「最新」或「最热」排序、翻页浏览"))
+            FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "新增：皮肤详情页可查看 3D 预览与上传者信息，并可直接跳转到 LittleSkin 原页面"))
+        End If
         If LastVersion < 419 Then 'WCL Fri-1
             FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "新增：「更多」中可查看有史以来的全部周五秘密更新记录"))
         End If
@@ -1321,6 +1326,10 @@ Public Class FormMain
         ''' 帮助详情。这是一个副页面。
         ''' </summary>
         HelpDetail = 9
+        ''' <summary>
+        ''' 衣橱。
+        ''' </summary>
+        Wardrobe = 10
     End Enum
     ''' <summary>
     ''' 次要页面种类。其数值必须与 StackPanel 中的下标一致。
@@ -1348,6 +1357,9 @@ Public Class FormMain
         OtherMemorial = 7
         OtherMemoryWall = 8
         OtherFridaySecret = 9
+        WardrobeMine = 0
+        WardrobeLibrary = 1
+        WardrobeAccount = 2
         InstanceOverall = 0
         InstanceSetup = 1
         InstanceModify = 2
@@ -1414,6 +1426,9 @@ Public Class FormMain
                 Case PageType.InstanceSetup
                     If FrmInstanceLeft Is Nothing Then FrmInstanceLeft = New PageInstanceLeft
                     Return FrmInstanceLeft.PageID
+                Case PageType.Wardrobe
+                    If FrmWardrobeLeft Is Nothing Then FrmWardrobeLeft = New PageWardrobeLeft
+                    Return FrmWardrobeLeft.PageID
                 Case Else
                     Return 0 '没有子页面
             End Select
@@ -1470,7 +1485,16 @@ Public Class FormMain
             '切换到主页面
             PageChangeExit()
             IsChangingPage = True '防止下面的勾选直接触发了 PageChangeActual
-            CType(PanTitleSelect.Children(Stack), MyRadioButton).SetChecked(True, True, PageNameGet(PageCurrent) = "")
+            '按 Tag 匹配顶部导航按钮，避免依赖 PageType 的数值与按钮下标一致
+            Dim TitleBtn As MyRadioButton = Nothing
+            For Each Child As UIElement In PanTitleSelect.Children
+                Dim Btn = TryCast(Child, MyRadioButton)
+                If Btn IsNot Nothing AndAlso CInt(Val(Btn.Tag)) = CInt(Stack.Page) Then
+                    TitleBtn = Btn
+                    Exit For
+                End If
+            Next
+            If TitleBtn IsNot Nothing Then TitleBtn.SetChecked(True, True, PageNameGet(PageCurrent) = "")
             IsChangingPage = False
             Select Case Stack.Page
                 Case PageType.Download
@@ -1482,6 +1506,9 @@ Public Class FormMain
                 Case PageType.Other
                     If FrmOtherLeft Is Nothing Then FrmOtherLeft = New PageOtherLeft
                     CType(FrmOtherLeft.PanItem.Children(SubType), MyListItem).SetChecked(True, True, Stack = PageCurrent)
+                Case PageType.Wardrobe
+                    If FrmWardrobeLeft Is Nothing Then FrmWardrobeLeft = New PageWardrobeLeft
+                    CType(FrmWardrobeLeft.PanItem.Children(SubType), MyListItem).SetChecked(True, True, Stack = PageCurrent)
             End Select
             PageChangeActual(Stack, SubType)
         Else
@@ -1497,7 +1524,7 @@ Public Class FormMain
     ''' <summary>
     ''' 通过点击导航栏改变页面。
     ''' </summary>
-    Private Sub BtnTitleSelect_Click(sender As MyRadioButton, raiseByMouse As Boolean) Handles BtnTitleSelect0.Check, BtnTitleSelect1.Check, BtnTitleSelect2.Check, BtnTitleSelect3.Check, BtnTitleSelect4.Check
+    Private Sub BtnTitleSelect_Click(sender As MyRadioButton, raiseByMouse As Boolean) Handles BtnTitleSelect0.Check, BtnTitleSelect1.Check, BtnTitleSelect2.Check, BtnTitleSelect3.Check, BtnTitleSelect4.Check, BtnTitleSelect5.Check
         If IsChangingPage Then Return
         PageChangeActual(Val(sender.Tag))
     End Sub
@@ -1571,6 +1598,7 @@ Public Class FormMain
             PageCurrent = Stack
             Select Case Stack.Page
                 Case PageType.Launch '启动
+                    If FrmLaunchRight IsNot Nothing Then FrmLaunchRight.RefreshCurrentSkin()
                     PageChangeAnim(FrmLaunchLeft, FrmLaunchRight)
                 Case PageType.Download '下载
                     If FrmDownloadLeft Is Nothing Then FrmDownloadLeft = New PageDownloadLeft
@@ -1579,6 +1607,11 @@ Public Class FormMain
                 Case PageType.Link '联机
                     If FrmLinkMain Is Nothing Then FrmLinkMain = New PageLinkMain
                     PageChangeAnim(New MyPageLeft, FrmLinkMain)
+                Case PageType.Wardrobe '衣橱
+                    If FrmWardrobeLeft Is Nothing Then FrmWardrobeLeft = New PageWardrobeLeft
+                    FrmWardrobeLeft.PageGet(SubType)
+                    FrmWardrobe.RefreshCurrentSkin()
+                    PageChangeAnim(FrmWardrobeLeft, FrmWardrobe)
                 Case PageType.Setup '设置
                     If FrmSetupLeft Is Nothing Then FrmSetupLeft = New PageSetupLeft
                     PageChangeAnim(FrmSetupLeft, FrmSetupLeft.PageGet(SubType))
