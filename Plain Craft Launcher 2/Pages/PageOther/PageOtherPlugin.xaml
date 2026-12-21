@@ -1,0 +1,34 @@
+<local:MyPageRight
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:PCL" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d" x:Class="PageOtherPlugin"
+    PanScroll="PanBack">
+    <Grid>
+        <local:MyScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="PanBack">
+            <StackPanel Margin="25,15,25,10">
+                <local:MyCard Margin="0,0,0,15" Title="插件">
+                    <StackPanel Margin="21,40,21,16">
+                        <TextBlock FontSize="13" FontWeight="Bold" TextWrapping="Wrap"
+                                   Text="插件可以在不修改启动器本体的情况下，改变页面、修改逻辑、添加新功能。" />
+                        <TextBlock Margin="0,8,0,0" FontSize="12" Opacity="0.65" TextWrapping="Wrap"
+                                   Text="插件包是扩展名为 .wclp 的 ZIP 文件，内含 plugin.json 清单，可以只写声明式动作，也可以附带 XAML 页面与 VB 脚本。放进下面的插件文件夹后重新扫描即可加载，插件出错不会影响启动器正常使用。" />
+                        <TextBlock Margin="0,8,0,0" FontSize="12" Opacity="0.65" TextWrapping="Wrap"
+                                   Text="插件包格式：plugin.json（必需）、page.xaml（可选，页面界面）、main.vb（可选，脚本逻辑）。" />
+                        <TextBlock Margin="0,8,0,0" FontSize="12" Opacity="0.65" TextWrapping="Wrap"
+                                   Text="不确定怎么写？点击「生成示例插件」，会得到一个可直接运行、也可解压参考的示例包。" />
+                        <TextBlock x:Name="LabFolder" Margin="0,14,0,0" FontSize="12" Opacity="0.85" TextWrapping="Wrap" Text="" />
+                        <StackPanel Margin="0,14,0,0" Orientation="Horizontal">
+                            <local:MyButton x:Name="BtnFolder" Text="打开插件文件夹" Height="40" Padding="16,0" ColorType="Highlight" Margin="0,0,10,0" />
+                            <local:MyButton x:Name="BtnRescan" Text="重新扫描插件" Height="40" Padding="16,0" ColorType="Normal" />
+                            <local:MyButton x:Name="BtnSample" Text="生成示例插件" Height="40" Padding="16,0" ColorType="Normal" Margin="10,0,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                </local:MyCard>
+                <TextBlock x:Name="LabEmpty" Margin="6,4,0,0" FontSize="12" Opacity="0.6" TextWrapping="Wrap"
+                           Text="尚未安装任何插件。" Visibility="Collapsed" />
+                <StackPanel x:Name="PanItems" />
+            </StackPanel>
+        </local:MyScrollViewer>
+    </Grid>
+</local:MyPageRight>

@@ -62,6 +62,12 @@ Public Module ModLaunch
             Return False
         End If
         FrmMain.AprilGiveup()
+        '通知插件即将启动游戏
+        Try
+            ModPlugin.RaiseHook(PluginHook.GameLaunch, If(McInstanceSelected, CurrentLaunchOptions.Instance)?.Name)
+        Catch ex As Exception
+            Logger.Error(ex, "插件游戏启动钩子执行失败", LogBehavior.Toast)
+        End Try
         '禁止进入版本选择页面（否则就可以在启动中切换 McInstanceSelected 了）
         FrmMain.PageStack = FrmMain.PageStack.Where(Function(p) p.Page <> FormMain.PageType.InstanceSelect).ToList
         '实际启动加载器

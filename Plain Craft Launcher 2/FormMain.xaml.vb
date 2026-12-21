@@ -475,6 +475,13 @@ Public Class FormMain
                 PanBack.RenderTransform = Nothing
                 IsWindowLoadFinished = True
                 Logger.Info($"DPI：{DPI}，系统版本：{Environment.OSVersion.VersionString}，PCL 位置：{PathExe}")
+                '加载插件
+                Try
+                    ModPlugin.LoadAll()
+                    ModPlugin.RaiseHook(PluginHook.AppReady)
+                Catch ex As Exception
+                    Logger.Error(ex, "插件系统初始化失败", LogBehavior.Toast)
+                End Try
             End Sub, , True)
         }, "Form Show")
         'Timer 启动
@@ -670,6 +677,13 @@ Public Class FormMain
     ''' </summary>
     ''' <param name="SendWarning">是否在还有下载任务未完成时发出警告。</param>
     Public Sub EndProgram(SendWarning As Boolean)
+        '通知插件即将退出
+        Try
+            ModPlugin.RaiseHook(PluginHook.Shutdown)
+            ModPlugin.UnloadAll()
+        Catch ex As Exception
+            Logger.Error(ex, "卸载插件失败", LogBehavior.Toast)
+        End Try
         '强行结束下载任务？
         If HasDownloadingTask() Then
             If SendWarning AndAlso MyMsgBox("还有下载任务尚未完成，是否确定退出？", "提示", "确定", "取消") = 2 Then Return
@@ -1330,6 +1344,10 @@ Public Class FormMain
         ''' 衣橱。
         ''' </summary>
         Wardrobe = 10
+        ''' <summary>
+        ''' 插件页面。这是一个副页面，具体内容由 Additional 中的页面 ID 决定。
+        ''' </summary>
+        PluginPage = 11
     End Enum
     ''' <summary>
     ''' 次要页面种类。其数值必须与 StackPanel 中的下标一致。
@@ -1357,6 +1375,7 @@ Public Class FormMain
         OtherMemorial = 7
         OtherMemoryWall = 8
         OtherFridaySecret = 9
+        OtherPlugin = 10
         WardrobeMine = 0
         WardrobeLibrary = 1
         WardrobeAccount = 2
@@ -1382,6 +1401,8 @@ Public Class FormMain
                 Return CType(Stack.Additional(0), ResourceProject).TranslatedName
             Case PageType.HelpDetail
                 Return CType(Stack.Additional(0), HelpEntry).Title
+            Case PageType.PluginPage
+                Return ModPlugin.GetPageTitle(CStr(Stack.Additional))
             Case Else
                 Return ""
         End Select
@@ -1634,6 +1655,13 @@ Public Class FormMain
                     PageChangeAnim(New MyPageLeft, FrmDownloadResourceDetail)
                 Case PageType.HelpDetail '帮助详情
                     PageChangeAnim(New MyPageLeft, Stack.Additional(1))
+                Case PageType.PluginPage '插件页面
+                    Dim PluginPage As MyPageRight = ModPlugin.GetPageInstance(CStr(Stack.Additional))
+                    If PluginPage Is Nothing Then
+                        Hint($"插件页面加载失败：{Stack.Additional}", HintType.Red)
+                        PluginPage = New MyPageRight
+                    End If
+                    PageChangeAnim(New MyPageLeft, PluginPage)
             End Select
 #End Region
 
@@ -1643,6 +1671,8 @@ Public Class FormMain
 #End Region
 
             Logger.Info($"切换主要页面：{Stack.Page}, {SubType}")
+            '通知插件页面已切换
+            ModPlugin.RaiseHook(PluginHook.PageChanged, Stack.Page, PageRight, CInt(SubType))
         Catch ex As Exception
             Logger.Error(ex, $"切换主要页面失败（ID {PageCurrent.Page}）")
         Finally

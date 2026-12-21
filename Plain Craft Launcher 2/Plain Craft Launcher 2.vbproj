@@ -261,7 +261,13 @@
     <Compile Include="Modules\ModLanguage.vb" />
     <Compile Include="Modules\ModSecret.vb" />
     <Compile Include="Modules\ModFridaySecret.vb" />
+    <Compile Include="Modules\ModPlugin.vb" />
+    <Compile Include="Modules\ModPluginPackage.vb" />
+    <Compile Include="Modules\ModPluginScript.vb" />
     <Compile Include="Modules\ModGlass.vb" />
+    <EmbeddedResource Include="Secrets.enc" Condition="Exists('Secrets.enc')">
+      <LogicalName>PCL.Secrets.enc</LogicalName>
+    </EmbeddedResource>
     <Compile Include="Pages\PageDownload\Resource\PageResource.xaml.vb">
       <DependentUpon>PageResource.xaml</DependentUpon>
     </Compile>
@@ -394,6 +400,9 @@
     </Compile>
     <Compile Include="Pages\PageOther\PageOtherFridaySecret.xaml.vb">
       <DependentUpon>PageOtherFridaySecret.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Pages\PageOther\PageOtherPlugin.xaml.vb">
+      <DependentUpon>PageOtherPlugin.xaml</DependentUpon>
     </Compile>
     <Compile Include="Pages\PageDownload\PageDownloadLeft.xaml.vb">
       <DependentUpon>PageDownloadLeft.xaml</DependentUpon>
@@ -675,6 +684,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\PageOther\PageOtherFridaySecret.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\PageOther\PageOtherPlugin.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

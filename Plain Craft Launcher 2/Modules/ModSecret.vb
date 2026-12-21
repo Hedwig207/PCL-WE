@@ -9,11 +9,58 @@ Friend Module ModSecret
     '在开源版的注册表与常规版的注册表隔离，以防数据冲突
     Public Const RegFolder As String = "PCLDebug"
     '用于微软登录的 ClientId
-    Public OAuthClientId As String = If(Environment.GetEnvironmentVariable("PCL_MS_CLIENT_ID"), "")
+    Public OAuthClientId As String = If(Environment.GetEnvironmentVariable("PCL_MS_CLIENT_ID"), BuiltinSecret("OAuthClientId"))
     'CurseForge API Key
-    Public CurseForgeAPIKey As String = If(Environment.GetEnvironmentVariable("PCL_CURSEFORGE_API_KEY"), "")
+    Public CurseForgeAPIKey As String = If(Environment.GetEnvironmentVariable("PCL_CURSEFORGE_API_KEY"), BuiltinSecret("CurseForgeAPIKey"))
     '用于匿名数据收集的腾讯云日志服务上报 URL，形如 https://{region}.cls.tencentcs.com/track?topic_id={topic_id}
     Public Const ClsBaseUrl As String = ""
+
+#Region "内置密钥"
+
+    ''' <summary>
+    ''' 打包时嵌入的密钥文件名，对应项目根目录下的 Secrets.enc。
+    ''' 该文件已被 .gitignore 屏蔽，不会随仓库上传。
+    ''' </summary>
+    Private Const SecretsResourceName As String = "PCL.Secrets.enc"
+
+    ''' <summary>
+    ''' 从打包时嵌入的 Secrets.enc 中读取指定键的值。
+    ''' 文件不存在、键缺失或读取失败时返回空字符串，不影响启动器运行。
+    ''' </summary>
+    Friend Function BuiltinSecret(Key As String) As String
+        Try
+            Using Stream As IO.Stream = GetType(ModSecret).Assembly.GetManifestResourceStream(SecretsResourceName)
+                If Stream Is Nothing Then Return ""
+                Using Reader As New IO.StreamReader(Stream, Text.Encoding.UTF8)
+                    Do While Not Reader.EndOfStream
+                        Dim Line As String = Reader.ReadLine().Trim()
+                        If Line = "" OrElse Line.StartsWith("#") Then Continue Do
+                        Dim SplitIndex As Integer = Line.IndexOf("=")
+                        If SplitIndex <= 0 Then Continue Do
+                        If String.Equals(Line.Substring(0, SplitIndex).Trim(), Key, StringComparison.OrdinalIgnoreCase) Then
+                            Return Line.Substring(SplitIndex + 1).Trim()
+                        End If
+                    Loop
+                End Using
+            End Using
+        Catch ex As Exception
+            Return ""
+        End Try
+        Return ""
+    End Function
+
+    ''' <summary>
+    ''' 按「环境变量 → 本机设置 → 打包内置」的优先级解析密钥。
+    ''' </summary>
+    Friend Function ResolveSecret(EnvName As String, SettingName As String, BuiltinKey As String) As String
+        Dim EnvValue As String = Environment.GetEnvironmentVariable(EnvName)
+        If Not String.IsNullOrWhiteSpace(EnvValue) Then Return EnvValue
+        Dim SavedValue As String = Settings.Get(Of String)(SettingName)
+        If Not String.IsNullOrWhiteSpace(SavedValue) Then Return SavedValue
+        Return BuiltinSecret(BuiltinKey)
+    End Function
+
+#End Region
 
 #Region "网络鉴权"
 

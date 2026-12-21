@@ -342,3 +342,6 @@ ASALocalRun/
 healthchecksdb
 
 MaskFiles/
+
+# WCL 打包密钥文件（含 API Key，不随仓库上传）
+*.enc

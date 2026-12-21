@@ -1,0 +1,323 @@
+Imports System.CodeDom.Compiler
+Imports System.Diagnostics
+Imports System.Reflection
+Imports Microsoft.VisualBasic
+
+''' <summary>
+''' 供插件脚本使用的公开 API。
+''' 脚本中通过 Plugin 属性访问本类的实例，例如 Plugin.Hint("你好")。
+''' </summary>
+Public Class PluginScriptApi
+
+    Private ReadOnly Context As PluginContext
+
+    Public Sub New(Context As PluginContext)
+        Me.Context = Context
+    End Sub
+
+    ''' <summary>
+    ''' 当前插件名称。
+    ''' </summary>
+    Public ReadOnly Property Name As String
+        Get
+            Return Context.PluginName
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 当前插件版本。
+    ''' </summary>
+    Public ReadOnly Property Version As String
+        Get
+            Return Context.PluginVersion
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 插件专属的持久数据文件夹，可自由读写。
+    ''' </summary>
+    Public ReadOnly Property Folder As String
+        Get
+            Return Context.PluginFolder
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 插件包解压后的只读资源文件夹。
+    ''' </summary>
+    Public ReadOnly Property ResourceFolder As String
+        Get
+            Return Context.ResourceFolder
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 在窗口左下角弹出提示。Type 可取 blue、green、red。
+    ''' </summary>
+    Public Sub Hint(Text As String, Optional Type As String = "blue")
+        Select Case LCase(If(Type, ""))
+            Case "green"
+                Context.Hint(Text, HintType.Green)
+            Case "red"
+                Context.Hint(Text, HintType.Red)
+            Case Else
+                Context.Hint(Text, HintType.Blue)
+        End Select
+    End Sub
+
+    ''' <summary>
+    ''' 写入启动器日志。Level 可取 trace、info、warn、error。
+    ''' </summary>
+    Public Sub Log(Text As String, Optional Level As String = "info")
+        Select Case LCase(If(Level, ""))
+            Case "trace"
+                Context.Log(Text, PluginLogLevel.Trace)
+            Case "warn"
+                Context.Log(Text, PluginLogLevel.Warn)
+            Case "error"
+                Context.Log(Text, PluginLogLevel.Error)
+            Case Else
+                Context.Log(Text, PluginLogLevel.Info)
+        End Select
+    End Sub
+
+    ''' <summary>
+    ''' 记录一条错误日志。
+    ''' </summary>
+    Public Sub LogError(Text As String)
+        Context.LogError(New Exception(Text), "脚本报告错误")
+    End Sub
+
+    ''' <summary>
+    ''' 弹出只有一个确定按钮的提示窗口，返回点击的按钮编号。
+    ''' </summary>
+    Public Function MsgBox(Text As String, Optional Title As String = Nothing) As Integer
+        Return Context.MsgBox(Text, Title)
+    End Function
+
+    ''' <summary>
+    ''' 弹出带确定与取消的确认窗口，点击确定返回 True。
+    ''' </summary>
+    Public Function Confirm(Text As String, Optional Title As String = Nothing) As Boolean
+        Return Context.MsgBoxConfirm(Text, Title) = 1
+    End Function
+
+    ''' <summary>
+    ''' 跳转到指定页面。可以使用插件注册时的完整 ID 或短 ID。
+    ''' </summary>
+    Public Sub Navigate(PageId As String)
+        Context.Navigate(PageId)
+    End Sub
+
+    ''' <summary>
+    ''' 读取插件专属配置。
+    ''' </summary>
+    Public Function GetSetting(Key As String, Optional DefaultValue As String = "") As String
+        Return Context.GetSetting(Key, DefaultValue)
+    End Function
+
+    ''' <summary>
+    ''' 写入插件专属配置。
+    ''' </summary>
+    Public Sub SetSetting(Key As String, Value As String)
+        Context.SetSetting(Key, Value)
+    End Sub
+
+    ''' <summary>
+    ''' 用系统默认浏览器打开网址。
+    ''' </summary>
+    Public Sub OpenUrl(Url As String)
+        OpenWebsite(Url)
+    End Sub
+
+    ''' <summary>
+    ''' 启动一个外部程序或执行一条命令。
+    ''' 只写程序名时会直接交给系统打开；带参数时会自动拆成程序名与参数，避免整条命令被当成文件名。
+    ''' </summary>
+    Public Sub RunCommand(Command As String)
+        If String.IsNullOrWhiteSpace(Command) Then Return
+        Dim Text As String = Command.Trim()
+        If Text.StartsWith("""") OrElse Not Text.Contains(" "c) Then
+            '带引号或没有空格时无法简单拆分，直接交给系统处理
+            Process.Start(Text)
+            Return
+        End If
+        Dim SplitIndex As Integer = Text.IndexOf(" "c)
+        Dim FileName As String = Text.Substring(0, SplitIndex)
+        Dim Arguments As String = Text.Substring(SplitIndex + 1).Trim()
+        Process.Start(New ProcessStartInfo(FileName, Arguments) With {.UseShellExecute = True})
+    End Sub
+
+    ''' <summary>
+    ''' 在运行时注册一个由 XAML 文件描述的页面，返回页面完整 ID。
+    ''' XamlFile 是相对插件包内资源文件夹的路径。
+    ''' </summary>
+    Public Function RegisterPage(Id As String, Title As String, XamlFile As String) As String
+        Return Context.RegisterXamlPage(Id, Title, XamlFile)
+    End Function
+
+    ''' <summary>
+    ''' 注册一个钩子回调。
+    ''' </summary>
+    Public Sub RegisterHook(Hook As PluginHook, Handler As Action(Of PluginEventArgs))
+        Context.RegisterHook(Hook, Handler)
+    End Sub
+
+End Class
+
+''' <summary>
+''' 插件脚本的编译与调用。
+''' 脚本使用 VB 语法编写，在加载时被编译为内存程序集，不需要提前编译为 dll。
+''' </summary>
+Public Class PluginScriptRuntime
+
+    ''' <summary>
+    ''' 脚本被包装后的类型名称。
+    ''' </summary>
+    Private Const ScriptTypeName As String = "PluginScript"
+    Private Const ContextFieldName As String = "__Context"
+
+    Private ReadOnly ModuleType As Type
+    ''' <summary>
+    ''' 编译失败时的错误信息。
+    ''' </summary>
+    Public ReadOnly Property ErrorMessage As String
+
+    Private Sub New(ModuleType As Type, ErrorMessage As String)
+        Me.ModuleType = ModuleType
+        Me.ErrorMessage = ErrorMessage
+    End Sub
+
+    ''' <summary>
+    ''' 脚本是否编译成功并可用。
+    ''' </summary>
+    Public ReadOnly Property IsAvailable As Boolean
+        Get
+            Return ModuleType IsNot Nothing
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 编译插件脚本。
+    ''' </summary>
+    Public Shared Function Compile(Source As String) As PluginScriptRuntime
+        Try
+            Dim Options As New CompilerParameters With {
+                .GenerateInMemory = True,
+                .GenerateExecutable = False,
+                .TreatWarningsAsErrors = False
+            }
+            Options.ReferencedAssemblies.Add(GetType(PluginContext).Assembly.Location)
+            Options.ReferencedAssemblies.Add(GetType(System.Windows.Window).Assembly.Location)
+            Options.ReferencedAssemblies.Add(GetType(System.Windows.UIElement).Assembly.Location)
+            Options.ReferencedAssemblies.Add(GetType(System.Windows.DependencyObject).Assembly.Location)
+            'System.Xaml 是 WPF 控件类型的依赖，缺少它时脚本一接触 WPF 类型就会编译失败
+            Options.ReferencedAssemblies.Add(GetType(System.Xaml.XamlServices).Assembly.Location)
+            Options.ReferencedAssemblies.Add(GetType(System.Xml.XmlDocument).Assembly.Location)
+            Options.ReferencedAssemblies.Add(GetType(System.Diagnostics.Process).Assembly.Location)
+            '方便脚本使用 LINQ 与 VB 内置常量（如 vbCrLf）
+            Options.ReferencedAssemblies.Add(GetType(System.Linq.Enumerable).Assembly.Location)
+            Options.ReferencedAssemblies.Add(GetType(Microsoft.VisualBasic.Constants).Assembly.Location)
+            Dim Provider As New VBCodeProvider()
+            Dim Result As CompilerResults = Provider.CompileAssemblyFromSource(Options, BuildSource(Source))
+            If Result.Errors.HasErrors Then
+                Dim Messages As String = String.Join(vbCrLf, Result.Errors.Cast(Of CompilerError)().Where(Function(e) Not e.IsWarning).
+                    Select(Function(e) $"第 {e.Line} 行：{e.ErrorText}"))
+                Return New PluginScriptRuntime(Nothing, Messages)
+            End If
+            Dim ScriptType As Type = Result.CompiledAssembly.GetType(ScriptTypeName)
+            If ScriptType Is Nothing Then Return New PluginScriptRuntime(Nothing, "无法找到脚本入口类型")
+            Return New PluginScriptRuntime(ScriptType, Nothing)
+        Catch ex As Exception
+            Return New PluginScriptRuntime(Nothing, ex.Message)
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' 生成包含 API 入口的包装源码。
+    ''' </summary>
+    Private Shared Function BuildSource(Source As String) As String
+        Return String.Join(vbCrLf, {
+            "Option Strict Off",
+            "Option Explicit On",
+            "Imports System",
+            "Imports System.Windows",
+            "Imports System.Windows.Controls",
+            "Imports PCL",
+            "",
+            $"Public Module {ScriptTypeName}",
+            $"    Friend {ContextFieldName} As PCL.PluginContext",
+            "",
+            "    Public ReadOnly Property Plugin As PCL.PluginScriptApi",
+            "        Get",
+            $"            Return New PCL.PluginScriptApi({ContextFieldName})",
+            "        End Get",
+            "    End Property",
+            "",
+            If(Source, ""),
+            "",
+            "End Module"
+        })
+    End Function
+
+    ''' <summary>
+    ''' 绑定插件上下文。
+    ''' </summary>
+    Public Sub SetContext(Context As PluginContext)
+        If Not IsAvailable Then Return
+        Dim Field As FieldInfo = ModuleType.GetField(ContextFieldName, BindingFlags.NonPublic Or BindingFlags.Static)
+        If Field Is Nothing Then Return
+        Field.SetValue(Nothing, Context)
+    End Sub
+
+    ''' <summary>
+    ''' 调用脚本的 OnLoad。
+    ''' </summary>
+    Public Sub InvokeOnLoad()
+        InvokeMethod("OnLoad", New Object() {})
+    End Sub
+
+    ''' <summary>
+    ''' 调用脚本的 OnUnload。
+    ''' </summary>
+    Public Sub InvokeOnUnload()
+        InvokeMethod("OnUnload", New Object() {})
+    End Sub
+
+    ''' <summary>
+    ''' 把钩子事件转发到脚本中对应的方法。
+    ''' </summary>
+    Public Sub InvokeHook(Hook As PluginHook, Args As PluginEventArgs)
+        Select Case Hook
+            Case PluginHook.AppReady
+                InvokeMethod("OnAppReady", New Object() {})
+            Case PluginHook.PageChanged
+                InvokeMethod("OnPageChanged", New Object() {CInt(Args.Data), Args.SubType})
+            Case PluginHook.GameLaunch
+                InvokeMethod("OnGameLaunch", New Object() {CStr(Args.Data)})
+            Case PluginHook.Shutdown
+                InvokeMethod("OnShutdown", New Object() {})
+        End Select
+    End Sub
+
+    ''' <summary>
+    ''' 调用脚本中的静态方法。方法不存在时直接返回 False。
+    ''' </summary>
+    Private Function InvokeMethod(Name As String, Values As Object()) As Boolean
+        If Not IsAvailable Then Return False
+        Dim Method As MethodInfo = ModuleType.GetMethod(Name, BindingFlags.Public Or BindingFlags.Static)
+        If Method Is Nothing Then Return False
+        Dim Params As ParameterInfo() = Method.GetParameters()
+        Dim Arguments As New List(Of Object)
+        For i = 0 To Params.Length - 1
+            Dim Value As Object = If(i < Values.Length, Values(i), Nothing)
+            If Value IsNot Nothing AndAlso Not Params(i).ParameterType.IsInstanceOfType(Value) Then
+                Value = Convert.ChangeType(Value, Params(i).ParameterType)
+            End If
+            Arguments.Add(Value)
+        Next
+        Method.Invoke(Nothing, Arguments.ToArray())
+        Return True
+    End Function
+
+End Class

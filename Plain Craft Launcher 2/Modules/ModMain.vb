@@ -465,6 +465,7 @@ EndHint:
     Public FrmOtherMemorial As PageOtherMemorial
     Public FrmOtherMemoryWall As PageOtherMemoryWall
     Public FrmOtherFridaySecret As PageOtherFridaySecret
+    Public FrmOtherPlugin As PageOtherPlugin
 
     '登录页面声明
     Public FrmLoginLegacy As PageLoginLegacy
