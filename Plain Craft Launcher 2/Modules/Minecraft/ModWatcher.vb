@@ -30,11 +30,30 @@ Public Module ModWatcher
         FrmMain.BtnExtraShutdown.ShowRefresh()
         '自动录屏
         ModScreenRecorder.OnMinecraftStart()
+        '插件钩子
+        ModPlugin.RaiseHook(PluginHook.GameStarted, GetRunningInstanceName())
     End Sub
+    ''' <summary>
+    ''' 获取当前正在运行的版本名，没有时返回最近一次运行过的版本名。
+    ''' </summary>
+    Private Function GetRunningInstanceName() As String
+        For Each Watcher In McWatcherList
+            If Watcher.State = Watcher.MinecraftState.Running OrElse Watcher.State = Watcher.MinecraftState.Loading Then
+                If Watcher.Instance IsNot Nothing Then Return Watcher.Instance.Name
+                Return ""
+            End If
+        Next
+        For Each Watcher In McWatcherList
+            If Watcher.Instance IsNot Nothing Then Return Watcher.Instance.Name
+        Next
+        Return ""
+    End Function
     Private Sub MinecraftStop(TriggerLauncherShutdown As Boolean)
         McLaunchLog("[全局] 已无运行中的 Minecraft")
         HasRunningMinecraft = False
         FrmMain.BtnExtraShutdown.ShowRefresh()
+        '插件钩子
+        ModPlugin.RaiseHook(PluginHook.GameStopped, GetRunningInstanceName())
         '停止录屏
         ModScreenRecorder.OnMinecraftStop()
         '音乐播放

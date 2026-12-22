@@ -62,9 +62,13 @@ Public Class PluginManifest
     Public Property Author As String
     Public Property Description As String
     ''' <summary>
-    ''' 脚本文件在插件包内的相对路径，可以为空。
+    ''' 脚本文件在插件包内的相对路径，可以为空。以 .lua 结尾时会被当作 Lua 脚本。
     ''' </summary>
     Public Property Script As String
+    ''' <summary>
+    ''' Lua 脚本文件在插件包内的相对路径，可以为空。
+    ''' </summary>
+    Public Property Lua As String
     Public Property Pages As New List(Of PluginPageDeclaration)
     ''' <summary>
     ''' 钩子名称到动作列表的映射。
@@ -106,7 +110,8 @@ Public Class PluginPackage
             .Version = ReadString(Obj, "version"),
             .Author = ReadString(Obj, "author"),
             .Description = ReadString(Obj, "description"),
-            .Script = ReadString(Obj, "script")
+            .Script = ReadString(Obj, "script"),
+            .Lua = ReadString(Obj, "lua")
         }
         Dim Pages As JArray = TryCast(Obj("pages"), JArray)
         If Pages IsNot Nothing Then
@@ -183,6 +188,7 @@ Public Class PluginPackage
             AddTextEntry(Archive, ManifestFileName, SampleManifest)
             AddTextEntry(Archive, "page.xaml", SamplePage.ToString())
             AddTextEntry(Archive, "main.vb", SampleScript)
+            AddTextEntry(Archive, "main.lua", SampleLuaScript)
         End Using
     End Sub
 
@@ -204,6 +210,7 @@ Public Class PluginPackage
         "  ""author"": ""WCL"",",
         "  ""description"": ""演示声明式动作、XAML 页面与 VB 脚本的组合用法，可以自由修改。"",",
         "  ""script"": ""main.vb"",",
+        "  ""lua"": ""main.lua"",",
         "  ""pages"": [",
         "    { ""id"": ""main"", ""title"": ""示例页面"", ""file"": ""page.xaml"" }",
         "  ],",
@@ -264,6 +271,37 @@ Public Class PluginPackage
         "Public Sub OnPageChanged(Page As Integer, SubType As Integer)",
         "    Plugin.Log(""页面切换："" & Page & "" / "" & SubType)",
         "End Sub"
+    })
+
+    ''' <summary>
+    ''' 示例插件的 Lua 脚本，演示 Lua 扩展的写法。
+    ''' Lua 与 VB 脚本可以同时存在于一个插件包中，共用同一个 Plugin 对象 API。
+    ''' </summary>
+    Private Shared ReadOnly SampleLuaScript As String = String.Join(vbCrLf, {
+        "-- 插件脚本也可以使用 Lua 语法编写，加载时直接执行，无需编译。",
+        "-- 全局的 Plugin 表提供与 VB 脚本完全一致的能力。",
+        "",
+        "local Count = 0",
+        "",
+        "function OnLoad()",
+        "    Plugin.log(""Lua 脚本已加载："" .. Plugin.name)",
+        "    Plugin.registerHook(""GameStarted"", function(VersionName)",
+        "        Plugin.hint(""游戏已启动："" .. tostring(VersionName), ""green"")",
+        "    end)",
+        "end",
+        "",
+        "function OnUnload()",
+        "    Plugin.log(""Lua 脚本已卸载"")",
+        "end",
+        "",
+        "function OnGameLaunch(VersionName)",
+        "    Count = Count + 1",
+        "    Plugin.log(string.format(""第 %d 次启动版本 %s"", Count, tostring(VersionName)))",
+        "end",
+        "",
+        "function OnPageChanged(Page, SubType)",
+        "    Plugin.log(""页面切换："" .. tostring(Page) .. "" / "" .. tostring(SubType))",
+        "end"
     })
 
     ''' <summary>

@@ -262,6 +262,8 @@
     <Compile Include="Modules\ModSecret.vb" />
     <Compile Include="Modules\ModFridaySecret.vb" />
     <Compile Include="Modules\ModPlugin.vb" />
+    <Compile Include="Modules\ModLua.vb" />
+    <Compile Include="Modules\ModPluginLua.vb" />
     <Compile Include="Modules\ModPluginPackage.vb" />
     <Compile Include="Modules\ModPluginScript.vb" />
     <Compile Include="Modules\ModGlass.vb" />

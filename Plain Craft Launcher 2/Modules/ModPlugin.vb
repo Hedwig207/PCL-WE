@@ -39,6 +39,14 @@ Public Enum PluginHook
     ''' 启动器正在退出。EventArgs.Data 为 Nothing。
     ''' </summary>
     Shutdown = 3
+    ''' <summary>
+    ''' 游戏窗口已出现并进入运行状态。EventArgs.Data 为版本名。
+    ''' </summary>
+    GameStarted = 4
+    ''' <summary>
+    ''' 游戏进程已退出（正常关闭或崩溃）。EventArgs.Data 为版本名。
+    ''' </summary>
+    GameStopped = 5
 End Enum
 
 ''' <summary>
@@ -145,6 +153,10 @@ Public Class PluginInfo
     ''' 插件脚本的运行时。没有脚本时为 Nothing。
     ''' </summary>
     Public Property Script As PluginScriptRuntime
+    ''' <summary>
+    ''' 插件 Lua 脚本的运行时。没有 Lua 脚本时为 Nothing。
+    ''' </summary>
+    Public Property Lua As LuaPluginRuntime
     Public Property Context As PluginContext
     Public Property Status As PluginStatus = PluginStatus.Loaded
     ''' <summary>
@@ -166,11 +178,22 @@ Public Class PluginInfo
     End Property
 
     ''' <summary>
+    ''' 插件是否带有可用的 Lua 脚本。
+    ''' </summary>
+    Public ReadOnly Property HasLua As Boolean
+        Get
+            Return Lua IsNot Nothing AndAlso Lua.IsAvailable
+        End Get
+    End Property
+
+    ''' <summary>
     ''' 插件类型，用于在管理页面中显示。
     ''' </summary>
     Public ReadOnly Property TypeText As String
         Get
             If Manifest Is Nothing Then Return ""
+            If HasLua AndAlso HasScript Then Return "混合脚本插件"
+            If HasLua Then Return "Lua 脚本插件"
             If HasScript Then Return "脚本插件"
             If Manifest.Hooks.Count > 0 Then Return "声明式插件"
             Return "页面插件"
@@ -550,7 +573,16 @@ Public Class ModPlugin
         PluginPackage.ExtractPackage(Info.PackageFile, Info.Folder)
         DirectoryUtils.Create(Info.DataFolder)
         Dim Manifest As PluginManifest = Info.Manifest
-        If Not String.IsNullOrWhiteSpace(Manifest.Script) Then
+        Dim LuaFile As String = If(Manifest.Lua, "")
+        If String.IsNullOrWhiteSpace(LuaFile) AndAlso Not String.IsNullOrWhiteSpace(Manifest.Script) AndAlso
+           Manifest.Script.Trim().ToLowerInvariant().EndsWith(".lua") Then LuaFile = Manifest.Script
+        If Not String.IsNullOrWhiteSpace(LuaFile) Then
+            Dim LuaPath As String = Path.Combine(Info.Folder, LuaFile.Replace("/"c, "\"c))
+            If Not File.Exists(LuaPath) Then Throw New Exception($"Lua 脚本文件不存在：{LuaFile}")
+            Info.Lua = LuaPluginRuntime.Compile(LuaPath, Info.Context)
+            If Not Info.Lua.IsAvailable Then Throw New Exception($"Lua 脚本加载失败：{vbCrLf}{Info.Lua.ErrorMessage}")
+        End If
+        If Not String.IsNullOrWhiteSpace(Manifest.Script) AndAlso Not Manifest.Script.Trim().ToLowerInvariant().EndsWith(".lua") Then
             Dim ScriptFile As String = Path.Combine(Info.Folder, Manifest.Script.Replace("/"c, "\"c))
             Dim Source As String = FileUtils.TryReadAsString(ScriptFile)
             If String.IsNullOrWhiteSpace(Source) Then Throw New Exception($"脚本文件为空或不存在：{Manifest.Script}")
@@ -567,6 +599,13 @@ Public Class ModPlugin
                 Throw New Exception($"脚本 OnLoad 执行失败：{If(ex.InnerException IsNot Nothing, ex.InnerException.Message, ex.Message)}", ex)
             End Try
         End If
+        If Info.Lua IsNot Nothing Then
+            Try
+                Info.Lua.InvokeOnLoad()
+            Catch ex As Exception
+                Throw New Exception($"Lua 脚本 OnLoad 执行失败：{If(ex.InnerException IsNot Nothing, ex.InnerException.Message, ex.Message)}", ex)
+            End Try
+        End If
     End Sub
 
     ''' <summary>
@@ -581,6 +620,14 @@ Public Class ModPlugin
             End Try
         End If
         Info.Script = Nothing
+        If Info.Lua IsNot Nothing AndAlso Info.Lua.IsAvailable Then
+            Try
+                Info.Lua.InvokeOnUnload()
+            Catch ex As Exception
+                LogPluginError(ex, $"Lua 脚本 OnUnload 执行失败：{Info.Name}")
+            End Try
+        End If
+        Info.Lua = Nothing
     End Sub
 
     Private Shared Sub RegisterManifestPages(Info As PluginInfo)
@@ -608,6 +655,12 @@ Public Class ModPlugin
             For Each Value In [Enum].GetValues(GetType(PluginHook))
                 Dim CurrentHook As PluginHook = CType(Value, PluginHook)
                 RegisterHook(Info, CurrentHook, Sub(Args) Info.Script.InvokeHook(CurrentHook, Args))
+            Next
+        End If
+        If Info.Lua IsNot Nothing AndAlso Info.Lua.IsAvailable Then
+            For Each Value In [Enum].GetValues(GetType(PluginHook))
+                Dim CurrentHook As PluginHook = CType(Value, PluginHook)
+                RegisterHook(Info, CurrentHook, Sub(Args) Info.Lua.InvokeHook(CurrentHook, Args))
             Next
         End If
     End Sub

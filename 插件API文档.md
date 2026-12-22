@@ -1,8 +1,8 @@
 # WCL 插件 API 文档
 
-> 适用版本：WCL（PCL WE）插件系统 v1.0
-> 实现位置：[ModPlugin.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPlugin.vb)、[ModPluginPackage.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPluginPackage.vb)、[ModPluginScript.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPluginScript.vb)
-> 更新日期：2026-12-20
+> 适用版本：WCL（PCL WE）插件系统 v1.2（beta1.4-pre_2-intest）
+> 实现位置：[ModPlugin.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPlugin.vb)、[ModPluginPackage.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPluginPackage.vb)、[ModPluginScript.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPluginScript.vb)、[ModLua.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModLua.vb)、[ModPluginLua.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPluginLua.vb)
+> 更新日期：2026-12-22
 
 ---
 
@@ -14,12 +14,13 @@
 4. [钩子](#四钩子)
 5. [声明式动作](#五声明式动作)
 6. [VB 脚本](#六vb-脚本)
-7. [页面开发](#七页面开发)
-8. [配置与数据存储](#八配置与数据存储)
-9. [线程模型](#九线程模型)
-10. [错误处理与调试](#十错误处理与调试)
-11. [完整示例](#十一完整示例)
-12. [常见问题](#十二常见问题)
+7. [Lua 脚本](#七lua-脚本)
+8. [页面开发](#八页面开发)
+9. [配置与数据存储](#九配置与数据存储)
+10. [线程模型](#十线程模型)
+11. [错误处理与调试](#十一错误处理与调试)
+12. [完整示例](#十二完整示例)
+13. [常见问题](#十三常见问题)
 
 ---
 
@@ -28,9 +29,9 @@
 ### 1.1 三分钟做一个插件
 
 1. 启动器 → 更多 → 插件管理 → 点击「生成示例插件」，会在插件文件夹中得到 `示例插件.wclp`。
-2. 把 `.wclp` 改名成 `.zip` 解压，得到 `plugin.json`、`page.xaml`、`main.vb` 三个文件。
-3. 改 `plugin.json` 里的 `name`、`version`，按需增删 `pages` 与 `hooks`。
-4. 把三个文件重新压成一个 ZIP，后缀改回 `.wclp`，放回插件文件夹。
+2. 把 `.wclp` 改名成 `.zip` 解压，得到 `plugin.json`、`page.xaml`、`main.vb`、`main.lua` 四个文件。
+3. 改 `plugin.json` 里的 `name`、`version`，按需增删 `pages`、`hooks` 与脚本（不需要的脚本文件连同清单字段一起删掉）。
+4. 把文件重新压成一个 ZIP，后缀改回 `.wclp`，放回插件文件夹。
 5. 插件管理页点击「重新扫描插件」。
 
 ### 1.2 插件文件夹
@@ -54,8 +55,9 @@
 - 声明式动作：写 JSON 就能用。
 - XAML 页面：写界面标记就能用。
 - VB 脚本：加载时在内存中编译，源码即成品。
+- Lua 脚本：加载时直接解释执行，不编译、不依赖第三方库。
 
-三层可以任意组合：只写 JSON、只写 XAML、只写 VB，或者三者叠加。
+四层可以任意组合：只写 JSON、只写 XAML、只写 VB、只写 Lua，或者叠加使用。
 
 ---
 
@@ -67,7 +69,8 @@
 我的插件.wclp
 ├── plugin.json          必需，清单
 ├── page.xaml            可选，页面界面
-├── main.vb              可选，脚本逻辑
+├── main.vb              可选，VB 脚本逻辑
+├── main.lua             可选，Lua 脚本逻辑
 └── assets\              可选，任意资源（图片、字体、数据）
 ```
 
@@ -91,7 +94,8 @@
 | `version` | string | 否 | 版本号，显示在插件管理页 |
 | `author` | string | 否 | 作者 |
 | `description` | string | 否 | 描述 |
-| `script` | string | 否 | VB 脚本相对路径，例如 `main.vb` |
+| `script` | string | 否 | VB 脚本相对路径，例如 `main.vb`；以 `.lua` 结尾时会被自动当作 Lua 脚本 |
+| `lua` | string | 否 | Lua 脚本相对路径，例如 `main.lua`；与 `script` 同时存在时两者都会加载 |
 | `pages` | array | 否 | 页面声明，见 3.2 |
 | `hooks` | object | 否 | 钩子名 → 动作数组，见 3.3 |
 
@@ -108,7 +112,7 @@
 
 ### 3.3 hooks 钩子声明
 
-键名必须是四个内置钩子之一（不区分大小写）：`AppReady`、`PageChanged`、`GameLaunch`、`Shutdown`，值是动作数组。未知钩子只记录一条警告，不会导致加载失败。
+键名必须是内置钩子之一（不区分大小写）：`AppReady`、`PageChanged`、`GameLaunch`、`GameStarted`、`GameStopped`、`Shutdown`，值是动作数组。未知钩子只记录一条警告，不会导致加载失败。
 
 ### 3.4 完整清单示例
 
@@ -143,6 +147,8 @@
 | `AppReady` | 启动器界面加载完成、全部插件加载完毕后 | `${plugin}` | `OnAppReady()` |
 | `PageChanged` | 每次主页面/子页面切换完成后 | `${page}`、`${subType}`、`${plugin}` | `OnPageChanged(Page As Integer, SubType As Integer)` |
 | `GameLaunch` | 用户点击启动、正式启动游戏之前 | `${version}`、`${plugin}` | `OnGameLaunch(VersionName As String)` |
+| `GameStarted` | 游戏窗口出现、进入运行状态后 | `${version}`、`${plugin}` | `OnGameStarted(VersionName As String)` |
+| `GameStopped` | 游戏进程退出（正常关闭或崩溃）后 | `${version}`、`${plugin}` | `OnGameStopped(VersionName As String)` |
 | `Shutdown` | 启动器准备退出、插件卸载之前 | `${plugin}` | `OnShutdown()` |
 
 ### 4.1 占位符
@@ -150,11 +156,11 @@
 | 占位符 | 含义 |
 |---|---|
 | `${plugin}` | 插件名（清单 `name`） |
-| `${version}` | 即将启动的版本名，仅 `GameLaunch` |
+| `${version}` | 版本名，`GameLaunch`、`GameStarted`、`GameStopped` 可用 |
 | `${page}` | 当前主页面编号，仅 `PageChanged` |
 | `${subType}` | 当前子页面编号，仅 `PageChanged` |
 
-`${version}` 在非 `GameLaunch` 钩子中不会被替换；`${page}`、`${subType}` 同理。
+`${version}` 在其余钩子中不会被替换；`${page}`、`${subType}` 同理。
 
 ### 4.2 PageChanged 的 Page 取值
 
@@ -174,7 +180,7 @@
 ### 4.3 执行顺序与脚本接管
 
 - 同一个钩子上，**先执行清单里声明的动作，再执行脚本方法**。
-- 脚本一旦可用，会自动接管全部四个钩子；脚本里没写对应方法就静默跳过，所以不需要在 `hooks` 里额外声明。
+- 脚本一旦可用，会自动接管全部六个钩子；脚本里没写对应方法就静默跳过，所以不需要在 `hooks` 里额外声明。
 - 每个插件的钩子回调彼此独立：某个插件抛异常只记录日志，不影响其他插件与启动器本身。
 
 ---
@@ -280,6 +286,8 @@ Imports PCL
 | `OnAppReady()` | `AppReady` 钩子 |
 | `OnPageChanged(Page As Integer, SubType As Integer)` | `PageChanged` 钩子 |
 | `OnGameLaunch(VersionName As String)` | `GameLaunch` 钩子 |
+| `OnGameStarted(VersionName As String)` | `GameStarted` 钩子，游戏窗口已出现 |
+| `OnGameStopped(VersionName As String)` | `GameStopped` 钩子，游戏进程已退出 |
 | `OnShutdown()` | `Shutdown` 钩子 |
 
 `OnLoad` 抛异常会导致整个插件被标记为「加载失败」。`OnUnload` 抛异常只记录日志。
@@ -313,6 +321,22 @@ Imports PCL
 | `Plugin.RunCommand(Command)` | 启动外部程序，会自动拆分程序名与参数 |
 | `Plugin.RegisterPage(Id, Title, XamlFile) As String` | 运行时注册 XAML 页面，返回完整 ID |
 | `Plugin.RegisterHook(Hook As PluginHook, Handler As Action(Of PluginEventArgs))` | 追加钩子回调（可与生命周期方法共存） |
+| `Plugin.RunOnUi(Handler As Action)` | 在 UI 线程执行（`Sub()` 委托） |
+| `Plugin.RunOnNewThread(Handler As Action)` | 在后台线程执行耗时任务 |
+| `Plugin.NetGet(Url, Optional Timeout As Integer = 25000) As String` | 发送 GET 请求，返回响应文本，失败抛异常 |
+| `Plugin.NetRequest(Url, Optional Method As String = "GET", Optional Content As Object = Nothing, Optional ContentType As String = Nothing, Optional Timeout As Integer = 25000) As String` | 通用请求，`Method` 可取 `GET`/`POST`/`PUT`/`DELETE` |
+| `Plugin.ClipboardGet() As String` | 读取剪贴板文本 |
+| `Plugin.ClipboardSet(Text)` | 写入剪贴板（不弹提示） |
+
+**属性（新增）**
+
+| 成员 | 类型 | 说明 |
+|---|---|---|
+| `Plugin.SelectedVersion` | String | 当前选中版本名，未选中时为空字符串 |
+| `Plugin.Versions()` | String() | 已加载的全部版本名 |
+| `Plugin.LauncherVersion` | String | 启动器当前版本号 |
+| `Plugin.IsGameRunning` | Boolean | 是否有游戏正在运行 |
+| `Plugin.GameState` | String | `loading`/`running`/`crashed`/`ended`/`canceled`，无游戏时为 `none` |
 
 `Plugin.RegisterHook` 示例：
 
@@ -344,9 +368,183 @@ End Sub
 
 ---
 
-## 七、页面开发
+## 七、Lua 脚本
 
-### 7.1 两种注册方式
+### 7.1 与 VB 脚本的关系
+
+Lua 脚本与 VB 脚本**地位对等**，共用同一套插件包、钩子、页面与 `Plugin` 能力：
+
+| 对比项 | VB 脚本 | Lua 脚本 |
+|---|---|---|
+| 清单字段 | `script`（`.vb` 文件） | `lua` 字段，或 `script` 指向 `.lua` 文件 |
+| 加载方式 | 内存中编译为程序集 | 直接解析执行，不编译、不生成 DLL |
+| 依赖 | .NET Framework 自带 `vbc` | 启动器内置的纯 VB Lua 解释器，无第三方依赖 |
+| 可访问 `Plugin` | 是 | 是，能力完全一致 |
+| 直接访问启动器类型 | 是（`Imports PCL`） | 否，只能通过 `Plugin` 表 |
+| 可否操作页面控件 | 是 | 否（页面 XAML 仍由启动器加载，逻辑请用 VB 或只做数据） |
+
+同一个插件包可以**同时包含** `main.vb` 与 `main.lua`，两者各自独立加载、互不干扰，插件管理页会显示「混合脚本插件」。
+
+### 7.2 清单与加载
+
+```json
+{
+  "name": "Lua 示例",
+  "version": "1.0.0",
+  "lua": "main.lua",
+  "pages": [ { "id": "main", "title": "Lua 示例", "file": "page.xaml" } ]
+}
+```
+
+- 只写 `"script": "main.lua"` 也能被识别，启动器会按扩展名自动切换为 Lua 运行时。
+- 脚本文件不存在时整个插件加载失败，失败原因会写入日志与插件管理页。
+- 语法错误在加载阶段抛出，错误信息带行号，例如 `第 5 行：...`。
+
+### 7.3 生命周期方法与钩子
+
+与 VB 完全同名，全部可选，未定义则静默跳过：
+
+| 方法 | 调用时机 |
+|---|---|
+| `OnLoad()` | 脚本解析成功、页面与钩子注册完成后调用一次 |
+| `OnUnload()` | 插件被禁用或启动器退出时调用 |
+| `OnAppReady()` | `AppReady` 钩子 |
+| `OnPageChanged(Page, SubType)` | `PageChanged` 钩子，两个参数都是数字 |
+| `OnGameLaunch(VersionName)` | `GameLaunch` 钩子 |
+| `OnGameStarted(VersionName)` | `GameStarted` 钩子 |
+| `OnGameStopped(VersionName)` | `GameStopped` 钩子 |
+| `OnShutdown()` | `Shutdown` 钩子 |
+
+`OnLoad` 抛错会让插件变为「加载失败」；其余方法抛错只记录日志。
+
+除了固定方法名，也可以用 `Plugin.registerHook` 追加回调：
+
+```lua
+function OnLoad()
+    Plugin.registerHook("GameStarted", function(VersionName)
+        Plugin.hint("游戏已启动：" .. tostring(VersionName), "green")
+    end)
+end
+```
+
+钩子名不区分大小写，可取 `AppReady`、`PageChanged`、`GameLaunch`、`GameStarted`、`GameStopped`、`Shutdown`；回调参数顺序与上表一致（`PageChanged` 为 `Page, SubType`）。
+
+### 7.4 全局 `Plugin` 表
+
+Lua 侧的 `Plugin` 是一个 table，字段名用小写驼峰，与 VB 的 `PluginScriptApi` 一一对应：
+
+| Lua 写法 | 等价 VB 写法 | 说明 |
+|---|---|---|
+| `Plugin.name` | `Plugin.Name` | 插件名 |
+| `Plugin.version` | `Plugin.Version` | 插件版本 |
+| `Plugin.folder` | `Plugin.Folder` | 可写数据文件夹 |
+| `Plugin.resourceFolder` | `Plugin.ResourceFolder` | 只读资源文件夹 |
+| `Plugin.hint(Text, Type)` | `Plugin.Hint(...)` | `Type` 可取 `blue`/`green`/`red` |
+| `Plugin.log(Text, Level)` | `Plugin.Log(...)` | `Level` 可取 `trace`/`info`/`warn`/`error` |
+| `Plugin.logError(Text)` | `Plugin.LogError(...)` | 记录错误日志 |
+| `Plugin.msgBox(Text, Title)` | `Plugin.MsgBox(...)` | 返回数字，阻塞等待点击 |
+| `Plugin.confirm(Text, Title)` | `Plugin.Confirm(...)` | 返回布尔 |
+| `Plugin.navigate(PageId)` | `Plugin.Navigate(...)` | 切换页面 |
+| `Plugin.getSetting(Key, Default)` | `Plugin.GetSetting(...)` | 读配置，返回字符串 |
+| `Plugin.setSetting(Key, Value)` | `Plugin.SetSetting(...)` | 写配置 |
+| `Plugin.openUrl(Url)` | `Plugin.OpenUrl(...)` | 打开网址 |
+| `Plugin.runCommand(Command)` | `Plugin.RunCommand(...)` | 启动外部程序 |
+| `Plugin.registerPage(Id, Title, XamlFile)` | `Plugin.RegisterPage(...)` | 返回完整页面 ID |
+| `Plugin.registerHook(Hook, Handler)` | `Plugin.RegisterHook(...)` | `Handler` 必须是 Lua 函数 |
+| `Plugin.runOnUi(Func)` | `Plugin.RunOnUi(...)` | 在 UI 线程执行 |
+| `Plugin.runOnNewThread(Func)` | `Plugin.RunOnNewThread(...)` | 在后台线程执行 |
+| `Plugin.selectedVersion()` | `Plugin.SelectedVersion` | 当前选中版本名，可能为 `nil` |
+| `Plugin.versions()` | `Plugin.Versions()` | 返回数组式 table（下标从 1 开始） |
+| `Plugin.launcherVersion()` | `Plugin.LauncherVersion` | 启动器版本号 |
+| `Plugin.netGet(Url, Timeout)` | `Plugin.NetGet(...)` | 返回响应文本 |
+| `Plugin.netRequest(Url, Method, Content, ContentType, Timeout)` | `Plugin.NetRequest(...)` | 通用请求 |
+| `Plugin.clipboardGet()` | `Plugin.ClipboardGet()` | 读剪贴板 |
+| `Plugin.clipboardSet(Text)` | `Plugin.ClipboardSet(...)` | 写剪贴板 |
+| `Plugin.isGameRunning()` | `Plugin.IsGameRunning` | 布尔 |
+| `Plugin.gameState()` | `Plugin.GameState` | 状态字符串 |
+
+注意：属性在 Lua 侧是**普通字段**（`Plugin.name`），无参方法需要加括号调用（`Plugin.versions()`）。
+
+### 7.5 语法与标准库支持范围
+
+解释器完整实现 Lua 5.1 的核心语法：
+
+- 变量、赋值（含多重赋值）、局部变量、`local function`
+- `if`/`elseif`/`else`、`while`、`repeat`、数值 `for`、泛型 `for`、`break`
+- 函数定义（含匿名函数与闭包）、变长参数 `...`、`select`
+- 表构造器（数组项、键值项、混合、尾部多值展开）
+- 运算符：`+ - * / % ^`、`..`、`== ~= < <= > >=`、`and or not`、`#`
+- 字面量：十进制整数、小数、科学计数法、`0x` 十六进制、单/双引号字符串（含 `\n`、`\t`、`\\` 等转义）、长括号字符串 `[[...]]`
+- 元表：`setmetatable`、`getmetatable`、`__index`（表或函数）、`__newindex`、`rawequal`
+
+内置库：
+
+| 库 | 函数 |
+|---|---|
+| 基础 | `print`、`type`、`tostring`、`tonumber`、`pairs`、`ipairs`、`next`、`select`、`unpack`、`error`、`assert`、`pcall`、`rawget`、`rawset`、`setmetatable`、`getmetatable`、`rawequal` |
+| `table` | `insert`、`remove`、`concat`、`sort`、`unpack` |
+| `string` | `len`、`sub`、`upper`、`lower`、`rep`、`format`、`find`、`match`、`gmatch`、`gsub`、`byte`、`char` |
+| `math` | `floor`、`ceil`、`abs`、`sqrt`、`pow`、`fmod`、`max`、`min`、`random`、`randomseed`、`pi`、`huge` |
+| `os` | `time`、`clock`、`date` |
+
+**不支持**：`require`（会直接报错提示把代码写在同一文件）、`dofile`/`loadfile`、协程、`goto` 标签、`io` 库、`debug` 库、`__call`/`__add` 等元方法（仅支持 `__index`/`__newindex`）。
+
+Lua 的 `string.find`/`match`/`gsub` 使用 Lua 模式串，解释器会把它翻译成 .NET 正则，`%d`、`%a`、`%s`、`%w`、`[...]`、`%-`（非贪婪）等常用写法均可正常工作；复杂模式（如 `%f` 边界匹配）可能不完全等价，遇到差异请改用 `string.find(Text, Pattern, 1, true)` 做纯文本查找。
+
+### 7.6 示例
+
+```lua
+local Count = 0
+local History = {}
+
+function OnLoad()
+    Plugin.log("Lua 脚本已加载：" .. Plugin.name)
+    Plugin.log("启动器版本：" .. Plugin.launcherVersion())
+end
+
+function OnGameLaunch(VersionName)
+    Count = Count + 1
+    History[#History + 1] = VersionName
+    Plugin.setSetting("Count", tostring(Count))
+end
+
+function OnGameStarted(VersionName)
+    Plugin.hint("游戏已启动：" .. tostring(VersionName), "green")
+end
+
+function OnGameStopped(VersionName)
+    Plugin.log("游戏已退出：" .. tostring(VersionName))
+    local Names = Plugin.versions()
+    local Lines = {}
+    for i, Name in ipairs(Names) do
+        Lines[#Lines + 1] = i .. "." .. Name
+    end
+    Plugin.log("可用版本：" .. table.concat(Lines, ", "))
+end
+
+function OnUnload()
+    Plugin.log("本次会话共启动 " .. Count .. " 次")
+end
+```
+
+### 7.7 注意事项
+
+- Lua 脚本与 VB 脚本**共用同一个插件级锁**，回调不会并发执行；但仍不要在 Lua 里写死循环，会阻塞启动器线程。
+- `Plugin.msgBox` / `Plugin.confirm` 会阻塞等待用户点击，尽量只在明确的用户交互时机调用。
+- 网络请求默认超时 25 秒，失败会抛异常，建议用 `pcall` 包裹：
+
+```lua
+local Ok, Text = pcall(Plugin.netGet, "https://example.com/api")
+if not Ok then Plugin.log("请求失败：" .. tostring(Text), "warn") end
+```
+
+- Lua 侧无法操作 WPF 控件；需要界面交互时，要么在 XAML 里完成展示，要么把逻辑放到 VB 脚本中，Lua 只负责数据与钩子。
+
+---
+
+## 八、页面开发
+
+### 8.1 两种注册方式
 
 | 方式 | 写法 | 特点 |
 |---|---|---|
@@ -355,7 +553,7 @@ End Sub
 
 两种方式最终都进入同一张页面注册表，完整 ID 规则一致。
 
-### 7.2 XAML 规则
+### 8.2 XAML 规则
 
 - **根元素必须是 `UIElement`**（`Grid`、`Border`、`StackPanel`、`MyScrollViewer`、`UserControl` 等）。加载后会被塞进 `MyPageRight.Child`，启动器只负责容器与标题栏。
 - 引用启动器控件时写 `xmlns:local="clr-namespace:PCL"` 即可，加载时会自动补全程序集名，插件无需知道启动器的程序集名称。
@@ -363,7 +561,7 @@ End Sub
 - 页面实例**只在首次进入时创建一次**，之后复用，不会每次切页重建。
 - `pages` 中声明的 `scroll` 会写入 `MyPageRight.PanScroll`，用于「返回顶部」按钮的定位。
 
-### 7.3 内置控件
+### 8.3 内置控件
 
 启动器自带的控件可以直接在插件页面里使用，外观与原生页面一致：
 
@@ -390,7 +588,7 @@ End Sub
 </local:MyCard>
 ```
 
-### 7.4 在脚本里操作页面控件
+### 8.4 在脚本里操作页面控件
 
 页面控件通过 `FindName` 获取，需要先拿到 `MyPageRight.Child` 再向下查找：
 
@@ -435,9 +633,9 @@ End Sub
 
 ---
 
-## 八、配置与数据存储
+## 九、配置与数据存储
 
-### 8.1 配置项
+### 9.1 配置项
 
 `Plugin.GetSetting` / `Plugin.SetSetting` 读写的是 `Plugins\Config.json` 中的：
 
@@ -460,7 +658,7 @@ End Sub
 - 每次 `SetSetting` 立即原子写盘，可以直接当轻量持久化用。
 - 启用/禁用状态保存在 `Disabled` 数组里，按包文件名匹配。
 
-### 8.2 两类文件夹
+### 9.2 两类文件夹
 
 | 文件夹 | 对应 API | 生命周期 |
 |---|---|---|
@@ -476,15 +674,16 @@ IO.File.AppendAllText(LogFile, "启动 " & VersionName & vbCrLf)
 
 ---
 
-## 九、线程模型
+## 十、线程模型
 
 | 场景 | 所在线程 |
 |---|---|
 | 插件扫描、解压、脚本编译 | 启动加载线程 |
 | `OnLoad` | 启动加载线程（**不是 UI 线程**） |
-| 四个钩子回调 | 触发方所在线程（`PageChanged` 在 UI 线程，`GameLaunch` 在启动流程线程） |
+| 六个钩子回调 | 触发方所在线程（`PageChanged` 在 UI 线程，`GameLaunch`/`GameStarted`/`GameStopped` 在游戏监视线程） |
 | `Plugin.Hint` / `Log` / `Navigate` / `GetSetting` / `SetSetting` | 任意线程安全，内部已处理 |
 | `Plugin.MsgBox` / `Confirm` | 任意线程，内部会切到 UI 线程并等待结果 |
+| Lua 脚本的全部回调 | 由插件级锁串行化，同一插件的 VB 与 Lua 脚本不会并发执行 |
 
 直接修改控件必须切到 UI 线程：
 
@@ -506,22 +705,23 @@ RunInNewThread(Sub()
 
 ---
 
-## 十、错误处理与调试
+## 十一、错误处理与调试
 
 - 所有插件异常都会被捕获，日志前缀为 `[插件 插件名]`。
 - 插件加载失败：底部弹出红色提示 + 插件管理页显示失败原因，启动器照常可用。
 - 日志文件位于启动器目录下的 `Log1.txt`（最新一个，编号越大越旧）。
 - 脚本编译失败时，日志中会给出**逐条带行号**的错误，例如 `第 12 行：未声明名称 "i"`。
+- Lua 脚本解析失败时同样带行号，例如 `第 5 行：...`；`Plugin.logError` 与 `pcall` 是 Lua 侧最常用的排查手段。
 - 插件管理页支持「重新扫描插件」，会重新解压并重新编译脚本；禁用/启用可即时停止或恢复脚本。
 - 调试技巧：先用 `Plugin.Log` 打点确认执行路径，再逐步接入页面与钩子；页面相关操作一律等 `Loaded` 之后再动控件。
 
 ---
 
-## 十一、完整示例
+## 十二、完整示例
 
 下面是一个可直接运行的最小插件「启动计时器」：声明式动作 + XAML 页面 + VB 脚本三层齐全。
 
-### 11.1 `plugin.json`
+### 12.1 `plugin.json`
 
 ```json
 {
@@ -545,7 +745,7 @@ RunInNewThread(Sub()
 }
 ```
 
-### 11.2 `page.xaml`
+### 12.2 `page.xaml`
 
 ```xml
 <local:MyScrollViewer xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -566,7 +766,7 @@ RunInNewThread(Sub()
 </local:MyScrollViewer>
 ```
 
-### 11.3 `main.vb`
+### 12.3 `main.vb`
 
 ```vb
 Private Const HistoryFile As String = "history.txt"
@@ -649,7 +849,7 @@ End Function
 
 ---
 
-## 十二、常见问题
+## 十三、常见问题
 
 **插件没出现在列表里**
 - 扩展名必须是 `.wclp`（`.zip` 改名即可），扫描只按扩展名筛选。
@@ -665,6 +865,17 @@ End Function
 **脚本编译失败**
 - 日志会给出带行号的错误，按行号改。
 - 常见原因：变量未 `Dim`（`Option Explicit On`）、使用了字符串插值 `$""`、把代码写进了自己定义的 `Module`/`Class`。
+
+**Lua 脚本报「尝试调用非函数值」/「尝试拼接非字符串值」**
+- 前者通常是函数名拼错，或把属性当成方法调用。属性在 Lua 侧是普通字段（如 `Plugin.name`），方法才需要加括号（如 `Plugin.versions()`），对照见 7.4 的表格。
+- 后者是 `..` 拼接了数字以外的值，先 `tostring(...)` 再拼接。
+
+**Lua 脚本里的 `require` 报错**
+- Lua 扩展只支持单文件脚本，没有模块系统。把所有代码写在同一个 `.lua` 里，用全局或 `local` 表组织代码。
+
+**Lua 的 `string.find`/`gsub` 结果与标准 Lua 不一致**
+- 解释器把 Lua 模式串翻译成 .NET 正则，`%d`、`%a`、`%w`、`%s`、`[...]`、`%-` 等常用写法可用；`%f`、`%b` 等高级写法不完全支持。
+- 纯文本查找请用 `string.find(Text, Pattern, 1, true)` 的第 4 个参数 `true`。
 
 **提示「未找到页面」**
 - 短 ID 只有在全库唯一时才能省略插件名前缀；有重名时请写完整 ID `插件名.页面ID`。

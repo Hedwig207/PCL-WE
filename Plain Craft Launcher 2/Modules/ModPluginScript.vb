@@ -163,6 +163,108 @@ Public Class PluginScriptApi
         Context.RegisterHook(Hook, Handler)
     End Sub
 
+    ''' <summary>
+    ''' 在界面线程上执行一段操作，用于安全地访问窗口与控件。
+    ''' </summary>
+    Public Sub RunOnUi(Handler As Action)
+        Context.RunOnUi(Handler)
+    End Sub
+
+    ''' <summary>
+    ''' 在新线程上执行一段操作，用于执行耗时任务。
+    ''' </summary>
+    Public Sub RunOnNewThread(Handler As Action)
+        Context.RunOnNewThread(Handler, "插件 " & Context.PluginName)
+    End Sub
+
+    ''' <summary>
+    ''' 当前选中版本的名称。没有选中版本时返回空字符串。
+    ''' </summary>
+    Public ReadOnly Property SelectedVersion As String
+        Get
+            Return If(McInstanceSelected Is Nothing, "", McInstanceSelected.Name)
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 已加载的全部版本名称。
+    ''' </summary>
+    Public Function Versions() As String()
+        Dim Result As New List(Of String)
+        For Each Pair In McInstanceList
+            For Each Instance In Pair.Value
+                If Instance IsNot Nothing Then Result.Add(Instance.Name)
+            Next
+        Next
+        Return Result.ToArray()
+    End Function
+
+    ''' <summary>
+    ''' 启动器当前的版本号。
+    ''' </summary>
+    Public ReadOnly Property LauncherVersion As String
+        Get
+            Return VersionDisplay
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 发送一次 GET 请求并返回响应文本。失败时抛出异常。
+    ''' </summary>
+    Public Function NetGet(Url As String, Optional Timeout As Integer = 25000) As String
+        Return NetRequestByClient(Url, Timeout:=Timeout)
+    End Function
+
+    ''' <summary>
+    ''' 发送一次网络请求并返回响应文本。Method 可取 GET、POST、PUT、DELETE。
+    ''' </summary>
+    Public Function NetRequest(Url As String, Optional Method As String = "GET", Optional Content As Object = Nothing,
+            Optional ContentType As String = Nothing, Optional Timeout As Integer = 25000) As String
+        Dim HttpMethodValue As HttpMethod = HttpMethod.Get
+        Select Case LCase(If(Method, ""))
+            Case "post"
+                HttpMethodValue = HttpMethod.Post
+            Case "put"
+                HttpMethodValue = HttpMethod.Put
+            Case "delete"
+                HttpMethodValue = HttpMethod.Delete
+        End Select
+        Return NetRequestByClient(Url, HttpMethodValue, Content, ContentType, Timeout:=Timeout)
+    End Function
+
+    ''' <summary>
+    ''' 读取剪贴板中的文本。
+    ''' </summary>
+    Public Function ClipboardGet() As String
+        Return ModBase.ClipboardGetText()
+    End Function
+
+    ''' <summary>
+    ''' 把文本写入剪贴板，不会弹出提示。
+    ''' </summary>
+    Public Sub ClipboardSet(Text As String)
+        ModBase.ClipboardSet(Text, False)
+    End Sub
+
+    ''' <summary>
+    ''' 当前是否有正在运行的 Minecraft。
+    ''' </summary>
+    Public ReadOnly Property IsGameRunning As Boolean
+        Get
+            Return HasRunningMinecraft
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 当前游戏状态：loading、running、crashed、ended、canceled，没有游戏时为 none。
+    ''' </summary>
+    Public ReadOnly Property GameState As String
+        Get
+            If McLaunchWatcher Is Nothing Then Return "none"
+            Return LCase(McLaunchWatcher.State.ToString())
+        End Get
+    End Property
+
 End Class
 
 ''' <summary>
@@ -295,6 +397,10 @@ Public Class PluginScriptRuntime
                 InvokeMethod("OnPageChanged", New Object() {CInt(Args.Data), Args.SubType})
             Case PluginHook.GameLaunch
                 InvokeMethod("OnGameLaunch", New Object() {CStr(Args.Data)})
+            Case PluginHook.GameStarted
+                InvokeMethod("OnGameStarted", New Object() {CStr(Args.Data)})
+            Case PluginHook.GameStopped
+                InvokeMethod("OnGameStopped", New Object() {CStr(Args.Data)})
             Case PluginHook.Shutdown
                 InvokeMethod("OnShutdown", New Object() {})
         End Select
