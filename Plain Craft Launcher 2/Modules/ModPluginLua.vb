@@ -39,13 +39,26 @@ Public Class PluginLuaApi
         Add(Api, "runOnNewThread", AddressOf LuaRunOnNewThread)
         Add(Api, "selectedVersion", AddressOf LuaSelectedVersion)
         Add(Api, "versions", AddressOf LuaVersions)
+        Add(Api, "versionsDetail", AddressOf LuaVersionsDetail)
+        Add(Api, "versionInfo", AddressOf LuaVersionInfo)
         Add(Api, "launcherVersion", AddressOf LuaLauncherVersion)
+        Add(Api, "getLauncherSetting", AddressOf LuaGetLauncherSetting)
+        Add(Api, "setLauncherSetting", AddressOf LuaSetLauncherSetting)
+        Add(Api, "hasLauncherSetting", AddressOf LuaHasLauncherSetting)
         Add(Api, "netGet", AddressOf LuaNetGet)
         Add(Api, "netRequest", AddressOf LuaNetRequest)
         Add(Api, "clipboardGet", AddressOf LuaClipboardGet)
         Add(Api, "clipboardSet", AddressOf LuaClipboardSet)
         Add(Api, "isGameRunning", AddressOf LuaIsGameRunning)
         Add(Api, "gameState", AddressOf LuaGameState)
+        Add(Api, "currentPageId", AddressOf LuaCurrentPage)
+        Add(Api, "currentSubPageId", AddressOf LuaCurrentSubPage)
+        Add(Api, "pluginPath", AddressOf LuaPluginPath)
+        Add(Api, "readFile", AddressOf LuaReadFile)
+        Add(Api, "writeFile", AddressOf LuaWriteFile)
+        Add(Api, "deleteFile", AddressOf LuaDeleteFile)
+        Add(Api, "fileExists", AddressOf LuaFileExists)
+        Add(Api, "listFiles", AddressOf LuaListFiles)
         Return Api
     End Function
 
@@ -151,33 +164,37 @@ Public Class PluginLuaApi
                                          Dim Values As New List(Of Object)
                                          If E.Data IsNot Nothing Then Values.Add(E.Data.ToString()) Else Values.Add(Nothing)
                                          Values.Add(CDbl(E.SubType))
-                                         Dim Wrapped As Object() = Values.ToArray()
-                                         SyncLock SyncRoot
-                                             Interp.Invoke(Handler, Wrapped, 0)
-                                         End SyncLock
+                                         RunScriptSafely(Interp, Handler, Values.ToArray(), $"Lua 钩子处理失败（{Hook}）")
                                      End Sub)
         Return Nothing
     End Function
 
+    ''' <summary>
+    ''' 在插件锁内调用脚本函数，并统一处理资源上限与异常。
+    ''' 脚本抛出的任何异常都只会被记录，不会中断钩子分发或其他插件。
+    ''' </summary>
+    Private Sub RunScriptSafely(Interp As LuaInterpreter, Handler As LuaClosure, Args As Object(), Description As String)
+        SyncLock SyncRoot
+            Try
+                Interp.ResetExecutionState()
+                Interp.Invoke(Handler, Args, 0)
+            Catch ex As Exception
+                Context.LogError(ex, Description)
+            End Try
+        End SyncLock
+    End Sub
+
     Private Function LuaRunOnUi(Interp As LuaInterpreter, Args As Object()) As Object
         Dim Handler As LuaClosure = TryCast(Arg(Args, 0), LuaClosure)
         If Handler Is Nothing Then Throw New LuaRuntimeException("Plugin.runOnUi 的参数必须是函数")
-        Context.RunOnUi(Sub()
-                            SyncLock SyncRoot
-                                Interp.Invoke(Handler, New Object() {}, 0)
-                            End SyncLock
-                        End Sub)
+        Context.RunOnUi(Sub() RunScriptSafely(Interp, Handler, New Object() {}, "Lua UI 回调执行失败"))
         Return Nothing
     End Function
 
     Private Function LuaRunOnNewThread(Interp As LuaInterpreter, Args As Object()) As Object
         Dim Handler As LuaClosure = TryCast(Arg(Args, 0), LuaClosure)
         If Handler Is Nothing Then Throw New LuaRuntimeException("Plugin.runOnNewThread 的参数必须是函数")
-        Context.RunOnNewThread(Sub()
-                                   SyncLock SyncRoot
-                                       Interp.Invoke(Handler, New Object() {}, 0)
-                                   End SyncLock
-                               End Sub, "Plugin " & Context.PluginName)
+        Context.RunOnNewThread(Sub() RunScriptSafely(Interp, Handler, New Object() {}, "Lua 后台回调执行失败"), "Plugin " & Context.PluginName)
         Return Nothing
     End Function
 
@@ -243,6 +260,88 @@ Public Class PluginLuaApi
         Return LCase(McLaunchWatcher.State.ToString())
     End Function
 
+    Private Function LuaVersionsDetail(Interp As LuaInterpreter, Args As Object()) As Object
+        Dim Result As New LuaTable()
+        Dim Index As Integer = 1
+        For Each Item In Context.GetVersions()
+            Result.SetValue(CDbl(Index), VersionToTable(Item))
+            Index += 1
+        Next
+        Return Result
+    End Function
+
+    Private Function LuaVersionInfo(Interp As LuaInterpreter, Args As Object()) As Object
+        Dim Item As PluginVersionInfo = Context.GetVersionInfo(Text(Args, 0))
+        If Item Is Nothing Then Return Nothing
+        Return VersionToTable(Item)
+    End Function
+
+    Private Shared Function VersionToTable(Item As PluginVersionInfo) As LuaTable
+        Dim Result As New LuaTable()
+        Result.SetValue("name", Item.Name)
+        Result.SetValue("state", Item.State)
+        Result.SetValue("vanillaName", Item.VanillaName)
+        Result.SetValue("info", Item.Info)
+        Result.SetValue("logo", Item.Logo)
+        Result.SetValue("pathVersion", Item.PathVersion)
+        Result.SetValue("pathIndie", Item.PathIndie)
+        Result.SetValue("inheritName", Item.InheritName)
+        Result.SetValue("releaseTime", Item.ReleaseTime)
+        Result.SetValue("modable", Item.Modable)
+        Result.SetValue("isStar", Item.IsStar)
+        Return Result
+    End Function
+
+    Private Function LuaGetLauncherSetting(Interp As LuaInterpreter, Args As Object()) As Object
+        Return Context.GetLauncherSetting(Text(Args, 0), Text(Args, 1))
+    End Function
+
+    Private Function LuaSetLauncherSetting(Interp As LuaInterpreter, Args As Object()) As Object
+        Return Context.SetLauncherSetting(Text(Args, 0), Text(Args, 1))
+    End Function
+
+    Private Function LuaHasLauncherSetting(Interp As LuaInterpreter, Args As Object()) As Object
+        Return Context.HasLauncherSetting(Text(Args, 0))
+    End Function
+
+    Private Function LuaCurrentPage(Interp As LuaInterpreter, Args As Object()) As Object
+        Return CDbl(Context.CurrentPageId)
+    End Function
+
+    Private Function LuaCurrentSubPage(Interp As LuaInterpreter, Args As Object()) As Object
+        Return CDbl(Context.CurrentSubPageId)
+    End Function
+
+    Private Function LuaPluginPath(Interp As LuaInterpreter, Args As Object()) As Object
+        Return Context.GetPluginPath(Text(Args, 0))
+    End Function
+
+    Private Function LuaReadFile(Interp As LuaInterpreter, Args As Object()) As Object
+        Return Context.ReadTextFile(Text(Args, 0))
+    End Function
+
+    Private Function LuaWriteFile(Interp As LuaInterpreter, Args As Object()) As Object
+        Return Context.WriteTextFile(Text(Args, 0), Text(Args, 1))
+    End Function
+
+    Private Function LuaDeleteFile(Interp As LuaInterpreter, Args As Object()) As Object
+        Return Context.DeleteFile(Text(Args, 0))
+    End Function
+
+    Private Function LuaFileExists(Interp As LuaInterpreter, Args As Object()) As Object
+        Return Context.FileExists(Text(Args, 0))
+    End Function
+
+    Private Function LuaListFiles(Interp As LuaInterpreter, Args As Object()) As Object
+        Dim Result As New LuaTable()
+        Dim Index As Integer = 1
+        For Each Name In Context.ListFiles(Text(Args, 0))
+            Result.SetValue(CDbl(Index), Name)
+            Index += 1
+        Next
+        Return Result
+    End Function
+
 End Class
 
 ''' <summary>
@@ -294,6 +393,7 @@ Public Class LuaPluginRuntime
         If Not IsAvailable Then Return
         If Not Runtime.HasFunction(Name) Then Return
         SyncLock SyncRoot
+            Runtime.Interpreter.ResetExecutionState()
             Runtime.Interpreter.Invoke(Runtime.Scope.GetValue(Name), Args, 0)
         End SyncLock
     End Sub
@@ -321,6 +421,10 @@ Public Class LuaPluginRuntime
                 Invoke("OnGameStarted", New Object() {If(Args.Data IsNot Nothing, Args.Data.ToString(), Nothing)})
             Case PluginHook.GameStopped
                 Invoke("OnGameStopped", New Object() {If(Args.Data IsNot Nothing, Args.Data.ToString(), Nothing)})
+            Case PluginHook.GameCrashed
+                Invoke("OnGameCrashed", New Object() {If(Args.Data IsNot Nothing, Args.Data.ToString(), Nothing)})
+            Case PluginHook.VersionChanged
+                Invoke("OnVersionChanged", New Object() {If(Args.Data IsNot Nothing, Args.Data.ToString(), Nothing)})
             Case PluginHook.Shutdown
                 Invoke("OnShutdown", New Object() {})
         End Select

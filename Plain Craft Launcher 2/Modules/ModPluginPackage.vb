@@ -364,15 +364,16 @@ Public Class PluginPackage
 
     ''' <summary>
     ''' 把动作文本中的占位符替换为实际内容。
-    ''' 支持 ${plugin}、${version}（仅 GameLaunch）、${page} 与 ${subType}（仅 PageChanged）。
+    ''' 支持 ${plugin}、${version}（GameLaunch、GameStarted、GameStopped、GameCrashed、VersionChanged）、
+    ''' ${page} 与 ${subType}（仅 PageChanged）。
     ''' </summary>
     Private Shared Function FormatText(Text As String, Info As PluginInfo, Args As PluginEventArgs) As String
         If Text Is Nothing Then Return Nothing
         Dim Result As String = Text.Replace("${plugin}", If(Info?.Name, ""))
         If Args IsNot Nothing Then
             Select Case Args.Hook
-                Case PluginHook.GameLaunch
-                    Result = Result.Replace("${version}", If(CStr(Args.Data), ""))
+                Case PluginHook.GameLaunch, PluginHook.GameStarted, PluginHook.GameStopped, PluginHook.GameCrashed, PluginHook.VersionChanged
+                    Result = Result.Replace("${version}", If(Args.Data Is Nothing, "", CStr(Args.Data)))
                 Case PluginHook.PageChanged
                     Result = Result.Replace("${page}", CStr(Args.Data)).Replace("${subType}", CStr(Args.SubType))
             End Select

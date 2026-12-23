@@ -265,6 +265,101 @@ Public Class PluginScriptApi
         End Get
     End Property
 
+    ''' <summary>
+    ''' 已加载的全部版本的只读信息快照。
+    ''' </summary>
+    Public Function VersionsDetail() As PluginVersionInfo()
+        Return Context.GetVersions().ToArray()
+    End Function
+
+    ''' <summary>
+    ''' 按版本名获取单个版本的信息，找不到时返回 Nothing。
+    ''' </summary>
+    Public Function VersionInfo(VersionName As String) As PluginVersionInfo
+        Return Context.GetVersionInfo(VersionName)
+    End Function
+
+    ''' <summary>
+    ''' 读取启动器全局设置项。加密设置项与版本独立设置项无法读取。
+    ''' </summary>
+    Public Function GetLauncherSetting(Key As String, Optional DefaultValue As String = "") As String
+        Return Context.GetLauncherSetting(Key, DefaultValue)
+    End Function
+
+    ''' <summary>
+    ''' 写入启动器全局设置项，值会按设置项原本的类型自动转换。成功返回 True。
+    ''' </summary>
+    Public Function SetLauncherSetting(Key As String, Value As String) As Boolean
+        Return Context.SetLauncherSetting(Key, Value)
+    End Function
+
+    ''' <summary>
+    ''' 判断某个启动器全局设置项是否存在。
+    ''' </summary>
+    Public Function HasLauncherSetting(Key As String) As Boolean
+        Return Context.HasLauncherSetting(Key)
+    End Function
+
+    ''' <summary>
+    ''' 把相对路径解析为插件数据文件夹内的绝对路径。
+    ''' </summary>
+    Public Function PluginPath(RelativePath As String) As String
+        Return Context.GetPluginPath(RelativePath)
+    End Function
+
+    ''' <summary>
+    ''' 读取插件数据文件夹内的文本文件，不存在时返回 Nothing。
+    ''' </summary>
+    Public Function ReadFile(RelativePath As String) As String
+        Return Context.ReadTextFile(RelativePath)
+    End Function
+
+    ''' <summary>
+    ''' 把文本写入插件数据文件夹内的文件，成功返回 True。
+    ''' </summary>
+    Public Function WriteFile(RelativePath As String, Content As String) As Boolean
+        Return Context.WriteTextFile(RelativePath, Content)
+    End Function
+
+    ''' <summary>
+    ''' 删除插件数据文件夹内的文件，文件不存在时返回 False。
+    ''' </summary>
+    Public Function DeleteFile(RelativePath As String) As Boolean
+        Return Context.DeleteFile(RelativePath)
+    End Function
+
+    ''' <summary>
+    ''' 判断插件数据文件夹内是否存在指定文件。
+    ''' </summary>
+    Public Function FileExists(RelativePath As String) As Boolean
+        Return Context.FileExists(RelativePath)
+    End Function
+
+    ''' <summary>
+    ''' 列出插件数据文件夹内某个子文件夹下的文件名。
+    ''' </summary>
+    Public Function ListFiles(Optional RelativePath As String = "") As String()
+        Return Context.ListFiles(RelativePath)
+    End Function
+
+    ''' <summary>
+    ''' 当前主页面的编号，对应 FormMain.PageType。
+    ''' </summary>
+    Public ReadOnly Property CurrentPageId As Integer
+        Get
+            Return Context.CurrentPageId
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 当前子页面的编号。主页面没有子页面时为 0。
+    ''' </summary>
+    Public ReadOnly Property CurrentSubPageId As Integer
+        Get
+            Return Context.CurrentSubPageId
+        End Get
+    End Property
+
 End Class
 
 ''' <summary>
@@ -401,6 +496,10 @@ Public Class PluginScriptRuntime
                 InvokeMethod("OnGameStarted", New Object() {CStr(Args.Data)})
             Case PluginHook.GameStopped
                 InvokeMethod("OnGameStopped", New Object() {CStr(Args.Data)})
+            Case PluginHook.GameCrashed
+                InvokeMethod("OnGameCrashed", New Object() {CStr(Args.Data)})
+            Case PluginHook.VersionChanged
+                InvokeMethod("OnVersionChanged", New Object() {If(Args.Data Is Nothing, "", CStr(Args.Data))})
             Case PluginHook.Shutdown
                 InvokeMethod("OnShutdown", New Object() {})
         End Select

@@ -26,6 +26,47 @@ Public Class LuaBreakException
     End Sub
 End Class
 
+''' <summary>
+''' Lua 脚本的资源上限。插件脚本运行在启动器进程内，
+''' 必须限制递归深度、执行步数与内存增长，否则一个死循环就能拖死整个启动器。
+''' </summary>
+Public Module LuaLimits
+
+    ''' <summary>
+    ''' 函数调用层级上限。超过后抛出 LuaRuntimeException，
+    ''' 而不是让 .NET 抛出无法捕获的 StackOverflowException。
+    ''' </summary>
+    Public Const MaxCallDepth As Integer = 200
+
+    ''' <summary>
+    ''' 单次调用的执行步数上限。每次进入一条语句或一轮循环计为一步。
+    ''' </summary>
+    Public Const MaxSteps As Long = 20000000
+
+    ''' <summary>
+    ''' 单个字符串的最大长度，防止 string.rep 或循环拼接耗尽内存。
+    ''' </summary>
+    Public Const MaxStringLength As Integer = 4194304
+
+    ''' <summary>
+    ''' 单个 table 的最大键值对数量，防止无限增长的容器耗尽内存。
+    ''' </summary>
+    Public Const MaxTableEntries As Integer = 500000
+
+    ''' <summary>
+    ''' 语法嵌套层级上限。括号、table 构造、嵌套语句块都在解析期递归，
+    ''' 过深的嵌套会让解析器自身栈溢出，因此在解析阶段就要拦下来。
+    ''' </summary>
+    Public Const MaxParseDepth As Integer = 200
+
+    ''' <summary>
+    ''' 表达式求值嵌套层级上限。像 1+1+1+... 这样的长表达式会生成左倾语法树，
+    ''' 求值时同样递归，需要在运行期拦截，否则会以无法捕获的 StackOverflow 结束进程。
+    ''' </summary>
+    Public Const MaxEvalDepth As Integer = 200
+
+End Module
+
 Public Class LuaTuple
     Public ReadOnly Values As Object()
     Public Sub New(Values As Object())
@@ -59,6 +100,9 @@ Public Class LuaTable
         If Value Is Nothing Then
             Items.Remove(Normalized)
         Else
+            If Not Items.ContainsKey(Normalized) AndAlso Items.Count >= LuaLimits.MaxTableEntries Then
+                Throw New LuaRuntimeException("table 的元素数量超过上限（" & LuaLimits.MaxTableEntries & "）")
+            End If
             Items(Normalized) = Value
         End If
     End Sub
@@ -643,6 +687,7 @@ Public Class LuaParser
 
     Private ReadOnly Tokens As List(Of LuaToken)
     Private Index As Integer = 0
+    Private Depth As Integer = 0
 
     Public Sub New(Tokens As List(Of LuaToken))
         Me.Tokens = Tokens
@@ -715,15 +760,24 @@ Public Class LuaParser
     End Function
 
     Private Function ParseBlock() As List(Of LuaNode)
-        Dim Body As New List(Of LuaNode)
-        Do
-            If Current.Kind = "eof" Then Exit Do
-            If Current.Text = "end" OrElse Current.Text = "else" OrElse Current.Text = "elseif" OrElse Current.Text = "until" Then Exit Do
-            Dim Statement As LuaNode = ParseStatement()
-            If Statement IsNot Nothing Then Body.Add(Statement)
-            If TypeOf Statement Is LuaReturnStmt OrElse TypeOf Statement Is LuaBreakStmt Then Exit Do
-        Loop
-        Return Body
+        Depth += 1
+        If Depth > LuaLimits.MaxParseDepth Then
+            Depth -= 1
+            Throw New LuaRuntimeException("第 " & Current.Line & " 行：语法嵌套层级超过上限（" & LuaLimits.MaxParseDepth & "）")
+        End If
+        Try
+            Dim Body As New List(Of LuaNode)
+            Do
+                If Current.Kind = "eof" Then Exit Do
+                If Current.Text = "end" OrElse Current.Text = "else" OrElse Current.Text = "elseif" OrElse Current.Text = "until" Then Exit Do
+                Dim Statement As LuaNode = ParseStatement()
+                If Statement IsNot Nothing Then Body.Add(Statement)
+                If TypeOf Statement Is LuaReturnStmt OrElse TypeOf Statement Is LuaBreakStmt Then Exit Do
+            Loop
+            Return Body
+        Finally
+            Depth -= 1
+        End Try
     End Function
 
     Private Function ParseStatement() As LuaNode
@@ -910,7 +964,16 @@ Public Class LuaParser
     End Function
 
     Private Function ParseExpression() As LuaNode
-        Return ParseOr()
+        Depth += 1
+        If Depth > LuaLimits.MaxParseDepth Then
+            Depth -= 1
+            Throw New LuaRuntimeException("第 " & Current.Line & " 行：语法嵌套层级超过上限（" & LuaLimits.MaxParseDepth & "）")
+        End If
+        Try
+            Return ParseOr()
+        Finally
+            Depth -= 1
+        End Try
     End Function
 
     Private Function ParseOr() As LuaNode
@@ -1135,8 +1198,41 @@ Public Class LuaInterpreter
     Public ReadOnly Globals As New LuaScope()
     Private ReadOnly Random As New Random()
 
+    '资源用量。每次由外部进入脚本时重置，脚本内部的相互调用不重置。
+    Private CallDepth As Integer = 0
+    Private Steps As Long = 0
+    Private EvalDepth As Integer = 0
+
     Public Sub New()
         LuaStandardLibrary.Install(Me)
+    End Sub
+
+    ''' <summary>
+    ''' 重置递归深度与步数统计。每次从启动器调用脚本前都需要调用。
+    ''' </summary>
+    Public Sub ResetExecutionState()
+        CallDepth = 0
+        Steps = 0
+        EvalDepth = 0
+    End Sub
+
+    ''' <summary>
+    ''' 记录一步执行。在每条语句与每轮循环中调用，用于终止死循环。
+    ''' </summary>
+    Private Sub Tick()
+        Steps += 1
+        If Steps > LuaLimits.MaxSteps Then
+            Throw New LuaRuntimeException("脚本执行步数超过上限（" & LuaLimits.MaxSteps & "），可能存在死循环")
+        End If
+    End Sub
+
+    ''' <summary>
+    ''' 检查字符串长度，避免脚本通过拼接或重复生成超长字符串耗尽内存。
+    ''' </summary>
+    Friend Sub CheckStringLength(Length As Long)
+        If Length > LuaLimits.MaxStringLength Then
+            Throw New LuaRuntimeException("字符串长度超过上限（" & LuaLimits.MaxStringLength & " 字符）")
+        End If
     End Sub
 
     Public Function Execute(Chunk As List(Of LuaNode), Scope As LuaScope) As Object
@@ -1149,6 +1245,8 @@ Public Class LuaInterpreter
     End Function
 
     Public Function ExecuteSource(Source As String, Optional Scope As LuaScope = Nothing) As Object
+        '从外部进入脚本时重置资源用量，避免多次执行累计步数导致误判超限
+        ResetExecutionState()
         Dim Tokens As List(Of LuaToken) = New LuaLexer(Source).Tokenize()
         Dim Chunk As List(Of LuaNode) = New LuaParser(Tokens).ParseChunk()
         Return Execute(Chunk, If(Scope, Globals))
@@ -1161,6 +1259,7 @@ Public Class LuaInterpreter
     End Sub
 
     Private Sub ExecuteStatement(Node As LuaNode, Scope As LuaScope)
+        Tick()
         Dim ConstNode As LuaConstNode = TryCast(Node, LuaConstNode)
         If TypeOf Node Is LuaLocalStmt Then
             Dim Stmt As LuaLocalStmt = DirectCast(Node, LuaLocalStmt)
@@ -1196,6 +1295,7 @@ Public Class LuaInterpreter
         If TypeOf Node Is LuaWhileStmt Then
             Dim Stmt As LuaWhileStmt = DirectCast(Node, LuaWhileStmt)
             Do While LuaUtils.Truthy(Evaluate(Stmt.Condition, Scope))
+                Tick()
                 Try
                     ExecuteBlock(Stmt.Body, New LuaScope(Scope))
                 Catch Ex As LuaBreakException
@@ -1207,6 +1307,7 @@ Public Class LuaInterpreter
         If TypeOf Node Is LuaRepeatStmt Then
             Dim Stmt As LuaRepeatStmt = DirectCast(Node, LuaRepeatStmt)
             Do
+                Tick()
                 Dim Inner As New LuaScope(Scope)
                 Try
                     ExecuteBlock(Stmt.Body, Inner)
@@ -1225,6 +1326,7 @@ Public Class LuaInterpreter
             If StepValue = 0 Then Throw New LuaRuntimeException("第 " & Stmt.Line & " 行：for 步长不能为 0")
             Dim Counter As Double = StartValue
             Do
+                Tick()
                 If StepValue > 0 Then
                     If Counter > LimitValue Then Exit Do
                 Else
@@ -1248,6 +1350,7 @@ Public Class LuaInterpreter
             Dim State As Object = If(Values.Count > 1, Values(1), Nothing)
             Dim Control As Object = If(Values.Count > 2, Values(2), Nothing)
             Do
+                Tick()
                 Dim Result As LuaTuple = Invoke(Iterator, New Object() {State, Control}, Stmt.Line)
                 Dim First As Object = If(Result.Values.Length > 0, Result.Values(0), Nothing)
                 If First Is Nothing Then Exit Do
@@ -1371,6 +1474,20 @@ Public Class LuaInterpreter
 
     Public Function Evaluate(Expr As LuaNode, Scope As LuaScope) As Object
         If Expr Is Nothing Then Return Nothing
+        '长表达式会形成很深的语法树，这里限制求值递归层级，避免 StackOverflow 直接结束进程
+        EvalDepth += 1
+        If EvalDepth > LuaLimits.MaxEvalDepth Then
+            EvalDepth -= 1
+            Throw New LuaRuntimeException("表达式嵌套层级超过上限（" & LuaLimits.MaxEvalDepth & "），表达式可能过长")
+        End If
+        Try
+            Return EvaluateCore(Expr, Scope)
+        Finally
+            EvalDepth -= 1
+        End Try
+    End Function
+
+    Private Function EvaluateCore(Expr As LuaNode, Scope As LuaScope) As Object
         Dim ConstNode As LuaConstNode = TryCast(Expr, LuaConstNode)
         If ConstNode IsNot Nothing Then Return ConstNode.Value
         If TypeOf Expr Is LuaNilNode Then Return Nothing
@@ -1472,23 +1589,32 @@ Public Class LuaInterpreter
     End Function
 
     Public Function CallClosure(Closure As LuaClosure, Args As Object(), Optional Line As Integer = 0) As LuaTuple
-        Dim Scope As New LuaScope(Closure.Scope)
-        For i As Integer = 0 To Closure.Params.Count - 1
-            Scope.Define(Closure.Params(i), If(i < Args.Length, Args(i), Nothing))
-        Next
-        If Closure.HasVararg Then
-            Dim Extra As New List(Of Object)
-            For i As Integer = Closure.Params.Count To Args.Length - 1
-                Extra.Add(Args(i))
-            Next
-            Scope.Varargs = Extra.ToArray()
+        CallDepth += 1
+        If CallDepth > LuaLimits.MaxCallDepth Then
+            CallDepth -= 1
+            Throw New LuaRuntimeException("第 " & Line & " 行：函数调用层级超过上限（" & LuaLimits.MaxCallDepth & "），可能存在无限递归")
         End If
         Try
-            ExecuteBlock(Closure.Body, Scope)
-        Catch Ex As LuaReturnException
-            Return LuaUtils.Pack(Ex.Value)
+            Dim Scope As New LuaScope(Closure.Scope)
+            For i As Integer = 0 To Closure.Params.Count - 1
+                Scope.Define(Closure.Params(i), If(i < Args.Length, Args(i), Nothing))
+            Next
+            If Closure.HasVararg Then
+                Dim Extra As New List(Of Object)
+                For i As Integer = Closure.Params.Count To Args.Length - 1
+                    Extra.Add(Args(i))
+                Next
+                Scope.Varargs = Extra.ToArray()
+            End If
+            Try
+                ExecuteBlock(Closure.Body, Scope)
+            Catch Ex As LuaReturnException
+                Return LuaUtils.Pack(Ex.Value)
+            End Try
+            Return New LuaTuple(New Object() {})
+        Finally
+            CallDepth -= 1
         End Try
-        Return New LuaTuple(New Object() {})
     End Function
 
     Private Function EvaluateBinary(Node As LuaBinaryNode, Scope As LuaScope) As Object
@@ -1506,7 +1632,10 @@ Public Class LuaInterpreter
         Dim Right As Object = Evaluate(Node.Right, Scope)
         Select Case Node.Op
             Case ".."
-                Return ToConcatString(Left) & ToConcatString(Right)
+                Dim LeftText As String = ToConcatString(Left)
+                Dim RightText As String = ToConcatString(Right)
+                CheckStringLength(CLng(LeftText.Length) + RightText.Length)
+                Return LeftText & RightText
             Case "=="
                 Return LuaEquals(Left, Right)
             Case "~="
@@ -1879,10 +2008,14 @@ Public Module LuaStandardLibrary
         Dim FromIndex As Integer = If(Arg(Args, 2) Is Nothing, 1, CInt(ArgNumber(Args, 2)))
         Dim ToIndex As Integer = If(Arg(Args, 3) Is Nothing, Table.Length, CInt(ArgNumber(Args, 3)))
         Dim Parts As New List(Of String)
+        Dim Total As Long = 0
         For i As Integer = FromIndex To ToIndex
             Dim Value As Object = Table.GetValue(CDbl(i))
             If Value Is Nothing Then Throw New LuaRuntimeException("table.concat 遇到 nil（索引 " & i & "）")
-            Parts.Add(LuaUtils.ToDisplayString(Value))
+            Dim Text As String = LuaUtils.ToDisplayString(Value)
+            Total += Text.Length + Separator.Length
+            Interp.CheckStringLength(Total)
+            Parts.Add(Text)
         Next
         Return String.Join(Separator, Parts)
     End Function
@@ -1930,12 +2063,15 @@ Public Module LuaStandardLibrary
     End Function
 
     Private Function StdStringRep(Interp As LuaInterpreter, Args As Object()) As Object
+        Dim Text As String = ArgText(Args, 0)
         Dim Count As Integer = CInt(ArgNumber(Args, 1))
         Dim Separator As String = If(Arg(Args, 2) Is Nothing, "", ArgText(Args, 2))
         If Count <= 0 Then Return ""
+        Dim Total As Long = CLng(Text.Length) * Count + CLng(Separator.Length) * Math.Max(Count - 1, 0)
+        Interp.CheckStringLength(Total)
         Dim Parts As New List(Of String)
         For i As Integer = 1 To Count
-            Parts.Add(ArgText(Args, 0))
+            Parts.Add(Text)
         Next
         Return String.Join(Separator, Parts)
     End Function

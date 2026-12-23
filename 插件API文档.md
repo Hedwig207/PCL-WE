@@ -1,8 +1,8 @@
 # WCL 插件 API 文档
 
-> 适用版本：WCL（PCL WE）插件系统 v1.2（beta1.4-pre_2-intest）
+> 适用版本：WCL（PCL WE）插件系统 v1.3（beta1.4-pre_3-intest）
 > 实现位置：[ModPlugin.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPlugin.vb)、[ModPluginPackage.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPluginPackage.vb)、[ModPluginScript.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPluginScript.vb)、[ModLua.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModLua.vb)、[ModPluginLua.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPluginLua.vb)
-> 更新日期：2026-12-22
+> 更新日期：2026-12-23
 
 ---
 
@@ -149,6 +149,8 @@
 | `GameLaunch` | 用户点击启动、正式启动游戏之前 | `${version}`、`${plugin}` | `OnGameLaunch(VersionName As String)` |
 | `GameStarted` | 游戏窗口出现、进入运行状态后 | `${version}`、`${plugin}` | `OnGameStarted(VersionName As String)` |
 | `GameStopped` | 游戏进程退出（正常关闭或崩溃）后 | `${version}`、`${plugin}` | `OnGameStopped(VersionName As String)` |
+| `GameCrashed` | 游戏被判定为崩溃、崩溃分析开始之前 | `${version}`、`${plugin}` | `OnGameCrashed(VersionName As String)` |
+| `VersionChanged` | 用户在启动器中选择的版本发生变化 | `${version}`、`${plugin}` | `OnVersionChanged(VersionName As String)` |
 | `Shutdown` | 启动器准备退出、插件卸载之前 | `${plugin}` | `OnShutdown()` |
 
 ### 4.1 占位符
@@ -156,7 +158,7 @@
 | 占位符 | 含义 |
 |---|---|
 | `${plugin}` | 插件名（清单 `name`） |
-| `${version}` | 版本名，`GameLaunch`、`GameStarted`、`GameStopped` 可用 |
+| `${version}` | 版本名，`GameLaunch`、`GameStarted`、`GameStopped`、`GameCrashed`、`VersionChanged` 可用 |
 | `${page}` | 当前主页面编号，仅 `PageChanged` |
 | `${subType}` | 当前子页面编号，仅 `PageChanged` |
 
@@ -180,7 +182,7 @@
 ### 4.3 执行顺序与脚本接管
 
 - 同一个钩子上，**先执行清单里声明的动作，再执行脚本方法**。
-- 脚本一旦可用，会自动接管全部六个钩子；脚本里没写对应方法就静默跳过，所以不需要在 `hooks` 里额外声明。
+- 脚本一旦可用，会自动接管全部八个钩子；脚本里没写对应方法就静默跳过，所以不需要在 `hooks` 里额外声明。
 - 每个插件的钩子回调彼此独立：某个插件抛异常只记录日志，不影响其他插件与启动器本身。
 
 ---
@@ -288,6 +290,8 @@ Imports PCL
 | `OnGameLaunch(VersionName As String)` | `GameLaunch` 钩子 |
 | `OnGameStarted(VersionName As String)` | `GameStarted` 钩子，游戏窗口已出现 |
 | `OnGameStopped(VersionName As String)` | `GameStopped` 钩子，游戏进程已退出 |
+| `OnGameCrashed(VersionName As String)` | `GameCrashed` 钩子，崩溃分析开始之前 |
+| `OnVersionChanged(VersionName As String)` | `VersionChanged` 钩子，未选中版本时为空字符串 |
 | `OnShutdown()` | `Shutdown` 钩子 |
 
 `OnLoad` 抛异常会导致整个插件被标记为「加载失败」。`OnUnload` 抛异常只记录日志。
@@ -337,6 +341,38 @@ Imports PCL
 | `Plugin.LauncherVersion` | String | 启动器当前版本号 |
 | `Plugin.IsGameRunning` | Boolean | 是否有游戏正在运行 |
 | `Plugin.GameState` | String | `loading`/`running`/`crashed`/`ended`/`canceled`，无游戏时为 `none` |
+| `Plugin.CurrentPageId` | Integer | 当前主页面编号，对应 `FormMain.PageType`，主窗口未创建时为 -1 |
+| `Plugin.CurrentSubPageId` | Integer | 当前子页面编号，无子页面时为 0，主窗口未创建时为 -1 |
+
+**版本信息（v1.3 新增）**
+
+| 签名 | 说明 |
+|---|---|
+| `Plugin.VersionsDetail() As PluginVersionInfo()` | 全部版本的只读信息快照 |
+| `Plugin.VersionInfo(VersionName) As PluginVersionInfo` | 按版本名取单个版本，找不到返回 `Nothing` |
+
+`PluginVersionInfo` 的字段：`Name`、`State`、`VanillaName`、`Info`、`Logo`、`PathVersion`、`PathIndie`、`InheritName`、`ReleaseTime`、`Modable`、`IsStar`。全部为只读快照，修改它不会影响启动器。
+
+**启动器设置（v1.3 新增）**
+
+| 签名 | 说明 |
+|---|---|
+| `Plugin.GetLauncherSetting(Key, Optional DefaultValue As String = "") As String` | 读取启动器全局设置项，加密项与版本独立项不可读 |
+| `Plugin.SetLauncherSetting(Key, Value As String) As Boolean` | 写入全局设置项，按设置项原本类型自动转换 |
+| `Plugin.HasLauncherSetting(Key) As Boolean` | 判断设置项是否存在 |
+
+**文件系统（v1.3 新增）**
+
+全部路径都被限制在本插件的数据文件夹内，传入 `..` 之类的越界路径会抛出异常。
+
+| 签名 | 说明 |
+|---|---|
+| `Plugin.PluginPath(RelativePath) As String` | 解析为插件数据文件夹内的绝对路径 |
+| `Plugin.ReadFile(RelativePath) As String` | 读取文本文件，不存在时返回 `Nothing`，超过 4 MB 拒绝读取 |
+| `Plugin.WriteFile(RelativePath, Content) As Boolean` | 写入文本文件，自动创建上级文件夹 |
+| `Plugin.DeleteFile(RelativePath) As Boolean` | 删除文件，不存在时返回 `False` |
+| `Plugin.FileExists(RelativePath) As Boolean` | 判断文件是否存在 |
+| `Plugin.ListFiles(Optional RelativePath As String = "") As String()` | 列出子文件夹下的文件名 |
 
 `Plugin.RegisterHook` 示例：
 
@@ -413,6 +449,8 @@ Lua 脚本与 VB 脚本**地位对等**，共用同一套插件包、钩子、�
 | `OnGameLaunch(VersionName)` | `GameLaunch` 钩子 |
 | `OnGameStarted(VersionName)` | `GameStarted` 钩子 |
 | `OnGameStopped(VersionName)` | `GameStopped` 钩子 |
+| `OnGameCrashed(VersionName)` | `GameCrashed` 钩子 |
+| `OnVersionChanged(VersionName)` | `VersionChanged` 钩子，未选中版本时传入空字符串 |
 | `OnShutdown()` | `Shutdown` 钩子 |
 
 `OnLoad` 抛错会让插件变为「加载失败」；其余方法抛错只记录日志。
@@ -427,7 +465,7 @@ function OnLoad()
 end
 ```
 
-钩子名不区分大小写，可取 `AppReady`、`PageChanged`、`GameLaunch`、`GameStarted`、`GameStopped`、`Shutdown`；回调参数顺序与上表一致（`PageChanged` 为 `Page, SubType`）。
+钩子名不区分大小写，可取 `AppReady`、`PageChanged`、`GameLaunch`、`GameStarted`、`GameStopped`、`GameCrashed`、`VersionChanged`、`Shutdown`；回调参数顺序与上表一致（`PageChanged` 为 `Page, SubType`）。
 
 ### 7.4 全局 `Plugin` 表
 
@@ -462,6 +500,21 @@ Lua 侧的 `Plugin` 是一个 table，字段名用小写驼峰，与 VB 的 `Plu
 | `Plugin.clipboardSet(Text)` | `Plugin.ClipboardSet(...)` | 写剪贴板 |
 | `Plugin.isGameRunning()` | `Plugin.IsGameRunning` | 布尔 |
 | `Plugin.gameState()` | `Plugin.GameState` | 状态字符串 |
+| `Plugin.currentPageId()` | `Plugin.CurrentPageId` | 当前主页面编号 |
+| `Plugin.currentSubPageId()` | `Plugin.CurrentSubPageId` | 当前子页面编号 |
+| `Plugin.versionsDetail()` | `Plugin.VersionsDetail()` | 返回数组式 table，每项是版本信息 table |
+| `Plugin.versionInfo(Name)` | `Plugin.VersionInfo(...)` | 单个版本信息 table，找不到为 `nil` |
+| `Plugin.getLauncherSetting(Key, Default)` | `Plugin.GetLauncherSetting(...)` | 读启动器全局设置 |
+| `Plugin.setLauncherSetting(Key, Value)` | `Plugin.SetLauncherSetting(...)` | 写启动器全局设置，返回布尔 |
+| `Plugin.hasLauncherSetting(Key)` | `Plugin.HasLauncherSetting(...)` | 返回布尔 |
+| `Plugin.pluginPath(RelativePath)` | `Plugin.PluginPath(...)` | 插件数据文件夹内的绝对路径 |
+| `Plugin.readFile(RelativePath)` | `Plugin.ReadFile(...)` | 读文本文件，不存在为 `nil` |
+| `Plugin.writeFile(RelativePath, Content)` | `Plugin.WriteFile(...)` | 写文本文件，返回布尔 |
+| `Plugin.deleteFile(RelativePath)` | `Plugin.DeleteFile(...)` | 删除文件，返回布尔 |
+| `Plugin.fileExists(RelativePath)` | `Plugin.FileExists(...)` | 返回布尔 |
+| `Plugin.listFiles(RelativePath)` | `Plugin.ListFiles(...)` | 返回数组式 table（下标从 1 开始） |
+
+版本信息 table 的字段：`name`、`state`、`vanillaName`、`info`、`logo`、`pathVersion`、`pathIndie`、`inheritName`、`releaseTime`、`modable`、`isStar`。
 
 注意：属性在 Lua 侧是**普通字段**（`Plugin.name`），无参方法需要加括号调用（`Plugin.versions()`）。
 
@@ -488,6 +541,21 @@ Lua 侧的 `Plugin` 是一个 table，字段名用小写驼峰，与 VB 的 `Plu
 | `os` | `time`、`clock`、`date` |
 
 **不支持**：`require`（会直接报错提示把代码写在同一文件）、`dofile`/`loadfile`、协程、`goto` 标签、`io` 库、`debug` 库、`__call`/`__add` 等元方法（仅支持 `__index`/`__newindex`）。
+
+**资源限制**（v1.3 起强制执行，超限会抛错并结束本次回调，不影响启动器）：
+
+| 限制项 | 上限 |
+|---|---|
+| 函数调用深度 | 200 层 |
+| 表达式嵌套层级 | 200 层 |
+| 语法嵌套层级（解析期） | 200 层 |
+| 单次回调执行步数 | 2000 万条语句 |
+| 单个字符串长度 | 4 MB |
+| 单个 table 的条目数 | 50 万 |
+
+函数调用深度与表达式嵌套层级用于拦截无限递归，以及 `1+1+1+……` 这类会生成极深语法树的长表达式；语法嵌套层级在解析阶段拦截 `((((……))))`、`{{{{……}}}}` 这类过深的字面量嵌套。三者都会在触顶时抛出可捕获的错误，而不会让启动器因栈溢出直接闪退。
+
+每次钩子回调、`Plugin.runOnUi`、`Plugin.runOnNewThread` 开始时都会重置步数计数，因此长时间运行的启动器不会因为累计步数而误判超限。
 
 Lua 的 `string.find`/`match`/`gsub` 使用 Lua 模式串，解释器会把它翻译成 .NET 正则，`%d`、`%a`、`%s`、`%w`、`[...]`、`%-`（非贪婪）等常用写法均可正常工作；复杂模式（如 `%f` 边界匹配）可能不完全等价，遇到差异请改用 `string.find(Text, Pattern, 1, true)` 做纯文本查找。
 
@@ -672,6 +740,36 @@ Dim LogFile As String = IO.Path.Combine(Plugin.Folder, "history.txt")
 IO.File.AppendAllText(LogFile, "启动 " & VersionName & vbCrLf)
 ```
 
+v1.3 起也可以用更安全的封装，路径会自动限制在 `Plugin.Folder` 内，越界会抛异常：
+
+```vb
+Plugin.WriteFile("history.txt", "启动 " & VersionName & vbCrLf)   '写入（自动建上级文件夹）
+Plugin.ReadFile("history.txt")                                    '读取，不存在返回 Nothing
+Plugin.FileExists("history.txt")                                  '判断存在
+Plugin.ListFiles()                                                '列出根目录下的文件名
+Plugin.PluginPath("cache/icon.png")                               '取绝对路径
+```
+
+Lua 侧同名方法为 `Plugin.writeFile`、`Plugin.readFile`、`Plugin.fileExists`、`Plugin.listFiles`、`Plugin.pluginPath`。
+
+### 9.3 启动器全局设置
+
+v1.3 起插件可以读取甚至修改**启动器自己的设置项**，键名与 `PCL.ini` 中的条目一致：
+
+```vb
+Plugin.GetLauncherSetting("UiLauncherTransparent", "0")   '读，第二个参数是默认值
+Plugin.SetLauncherSetting("UiLauncherTransparent", "1")   '写，按原类型自动转换
+Plugin.HasLauncherSetting("UiLauncherTransparent")        '判断是否存在
+```
+
+注意：
+
+- 加密设置项（如通行证密码）不可读也不可写，`HasLauncherSetting` 对它返回 `False`，`SetLauncherSetting` 返回 `False`。
+- 插件只能修改「普通」全局设置项；写入注册表设置项或版本独立设置项会被拒绝并返回 `False`。
+- 版本独立设置项（`Sources.Instance`）对插件不可读，`GetLauncherSetting` 直接返回默认值。
+- 设置项不存在时 `SetLauncherSetting` 返回 `False`，不会凭空创建新键。
+- 部分设置项修改后需要重启启动器才生效；插件不应在用户不知情时改动设置。
+
 ---
 
 ## 十、线程模型
@@ -680,9 +778,11 @@ IO.File.AppendAllText(LogFile, "启动 " & VersionName & vbCrLf)
 |---|---|
 | 插件扫描、解压、脚本编译 | 启动加载线程 |
 | `OnLoad` | 启动加载线程（**不是 UI 线程**） |
-| 六个钩子回调 | 触发方所在线程（`PageChanged` 在 UI 线程，`GameLaunch`/`GameStarted`/`GameStopped` 在游戏监视线程） |
+| 八个钩子回调 | 触发方所在线程（`PageChanged` 在 UI 线程，`GameLaunch`/`GameStarted`/`GameStopped`/`GameCrashed` 在游戏监视线程，`VersionChanged` 在 UI 线程） |
 | `Plugin.Hint` / `Log` / `Navigate` / `GetSetting` / `SetSetting` | 任意线程安全，内部已处理 |
 | `Plugin.MsgBox` / `Confirm` | 任意线程，内部会切到 UI 线程并等待结果 |
+| `Plugin.CurrentPageId` | 任意线程，只读页面字段，不创建控件 |
+| `Plugin.CurrentSubPageId` | 任意线程；在 UI 线程返回真实值，在后台线程返回最近一次页面切换的缓存值（尚未切换过页面时为 `-1`） |
 | Lua 脚本的全部回调 | 由插件级锁串行化，同一插件的 VB 与 Lua 脚本不会并发执行 |
 
 直接修改控件必须切到 UI 线程：
@@ -708,6 +808,8 @@ RunInNewThread(Sub()
 ## 十一、错误处理与调试
 
 - 所有插件异常都会被捕获，日志前缀为 `[插件 插件名]`。
+- 单个插件的异常不会影响其他插件：钩子按插件逐个分发，某个插件抛错只记日志并继续下一个。
+- Lua 脚本受资源上限保护（见 7.5），死循环、无限递归、字符串或 table 无限膨胀都会在触顶时抛错并结束本次回调，启动器保持可用。
 - 插件加载失败：底部弹出红色提示 + 插件管理页显示失败原因，启动器照常可用。
 - 日志文件位于启动器目录下的 `Log1.txt`（最新一个，编号越大越旧）。
 - 脚本编译失败时，日志中会给出**逐条带行号**的错误，例如 `第 12 行：未声明名称 "i"`。

@@ -47,6 +47,14 @@ Public Enum PluginHook
     ''' 游戏进程已退出（正常关闭或崩溃）。EventArgs.Data 为版本名。
     ''' </summary>
     GameStopped = 5
+    ''' <summary>
+    ''' 游戏已崩溃。EventArgs.Data 为版本名。
+    ''' </summary>
+    GameCrashed = 6
+    ''' <summary>
+    ''' 当前选择的版本发生变化。EventArgs.Data 为新的版本名，没有选中版本时为 Nothing。
+    ''' </summary>
+    VersionChanged = 7
 End Enum
 
 ''' <summary>
@@ -215,6 +223,56 @@ Public Class PluginInfo
 End Class
 
 ''' <summary>
+''' 提供给插件的版本信息快照。只包含只读字段，插件无法通过它改动启动器内部状态。
+''' </summary>
+Public Class PluginVersionInfo
+    ''' <summary>
+    ''' 版本文件夹名称，也是启动时使用的版本名。
+    ''' </summary>
+    Public Property Name As String
+    ''' <summary>
+    ''' 版本种类，例如 Original、Forge、Fabric、OptiFine、Error。
+    ''' </summary>
+    Public Property State As String
+    ''' <summary>
+    ''' 对应的原版版本号，例如 1.20.1。
+    ''' </summary>
+    Public Property VanillaName As String
+    ''' <summary>
+    ''' 显示的版本描述文本。
+    ''' </summary>
+    Public Property Info As String
+    ''' <summary>
+    ''' 版本图标的名称。
+    ''' </summary>
+    Public Property Logo As String
+    ''' <summary>
+    ''' 版本文件夹路径，以 \ 结尾。
+    ''' </summary>
+    Public Property PathVersion As String
+    ''' <summary>
+    ''' 应用版本隔离后该版本使用的 Minecraft 根文件夹，以 \ 结尾。
+    ''' </summary>
+    Public Property PathIndie As String
+    ''' <summary>
+    ''' 依赖的版本名，没有依赖时为空字符串。
+    ''' </summary>
+    Public Property InheritName As String
+    ''' <summary>
+    ''' 版本发布时间，格式为 yyyy-MM-dd HH:mm:ss，无法获取时为空字符串。
+    ''' </summary>
+    Public Property ReleaseTime As String
+    ''' <summary>
+    ''' 该版本是否可以安装 Mod。
+    ''' </summary>
+    Public Property Modable As Boolean
+    ''' <summary>
+    ''' 是否为收藏的版本。
+    ''' </summary>
+    Public Property IsStar As Boolean
+End Class
+
+''' <summary>
 ''' 提供给插件的上下文，是插件与启动器交互的唯一入口。
 ''' </summary>
 Public Class PluginContext
@@ -363,6 +421,313 @@ Public Class PluginContext
 
 #End Region
 
+#Region "版本信息"
+
+    ''' <summary>
+    ''' 已加载的全部版本的只读信息快照。
+    ''' </summary>
+    Public Function GetVersions() As List(Of PluginVersionInfo)
+        Dim Result As New List(Of PluginVersionInfo)
+        For Each Pair In McInstanceList
+            For Each Instance In Pair.Value
+                If Instance Is Nothing Then Continue For
+                Result.Add(ToVersionInfo(Instance))
+            Next
+        Next
+        Return Result
+    End Function
+
+    ''' <summary>
+    ''' 按版本名获取单个版本的信息。找不到时返回 Nothing。
+    ''' </summary>
+    Public Function GetVersionInfo(Name As String) As PluginVersionInfo
+        If String.IsNullOrWhiteSpace(Name) Then Return Nothing
+        For Each Pair In McInstanceList
+            For Each Instance In Pair.Value
+                If Instance Is Nothing Then Continue For
+                If String.Equals(Instance.Name, Name, StringComparison.OrdinalIgnoreCase) Then Return ToVersionInfo(Instance)
+            Next
+        Next
+        Return Nothing
+    End Function
+
+    ''' <summary>
+    ''' 当前选中版本的名称。没有选中版本时为空字符串。
+    ''' </summary>
+    Public ReadOnly Property SelectedVersion As String
+        Get
+            Return If(McInstanceSelected Is Nothing, "", McInstanceSelected.Name)
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 把内部版本对象转换成只读快照。任何字段读取失败都只影响该字段，不会中断整个转换。
+    ''' </summary>
+    Private Shared Function ToVersionInfo(Instance As McInstance) As PluginVersionInfo
+        Dim Result As New PluginVersionInfo With {.Name = If(Instance.Name, "")}
+        Try
+            Result.State = Instance.State.ToString()
+        Catch ex As Exception
+            Result.State = ""
+        End Try
+        Try
+            Result.Info = If(Instance.Info, "")
+            Result.Logo = If(Instance.Logo, "")
+            Result.PathVersion = If(Instance.PathVersion, "")
+            Result.IsStar = Instance.IsStar
+        Catch ex As Exception
+            Logger.Warn(ex, "读取版本基础信息失败")
+        End Try
+        Try
+            Result.PathIndie = If(Instance.PathIndie, "")
+        Catch ex As Exception
+            Logger.Warn(ex, "读取版本隔离路径失败")
+        End Try
+        Try
+            Result.Modable = Instance.Modable
+        Catch ex As Exception
+            Logger.Warn(ex, "读取版本 Mod 兼容性失败")
+        End Try
+        Try
+            Result.VanillaName = If(Instance.Version?.VanillaName, "")
+            Result.ReleaseTime = If(Instance.ReleaseTime = Date.MinValue, "", Instance.ReleaseTime.ToString("yyyy-MM-dd HH:mm:ss"))
+        Catch ex As Exception
+            Logger.Warn(ex, "读取版本号失败")
+        End Try
+        Try
+            Result.InheritName = If(Instance.InheritName, "")
+        Catch ex As Exception
+            Logger.Warn(ex, "读取版本依赖失败")
+        End Try
+        Return Result
+    End Function
+
+#End Region
+
+#Region "启动器设置"
+
+    ''' <summary>
+    ''' 读取一个启动器全局设置项。加密设置项与版本独立设置项无法读取，此时返回默认值。
+    ''' </summary>
+    Public Function GetLauncherSetting(Key As String, Optional DefaultValue As String = "") As String
+        If String.IsNullOrWhiteSpace(Key) Then Return DefaultValue
+        Try
+            Dim Entry As Settings.Setting = Nothing
+            If Settings.Entries.TryGetValue(Key, Entry) AndAlso Entry.Source = Settings.Sources.Instance Then Return DefaultValue
+            Dim Value As Object = Settings.GetSafe(Key)
+            If Value Is Nothing Then Return DefaultValue
+            Return LuaSafeText(Value)
+        Catch ex As Exception
+            Logger.Warn(ex, $"[插件 {PluginName}] 读取启动器设置失败：{Key}")
+            Return DefaultValue
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' 写入一个启动器全局设置项，值会按设置项原本的类型自动转换。加密设置项无法写入。
+    ''' 写入成功返回 True，设置项不存在或类型无法转换时返回 False。
+    ''' </summary>
+    Public Function SetLauncherSetting(Key As String, Value As String) As Boolean
+        If String.IsNullOrWhiteSpace(Key) Then Return False
+        Try
+            Settings.SetSafe(Key, ConvertSettingValue(Key, Value))
+            Return True
+        Catch ex As Exception
+            Logger.Warn(ex, $"[插件 {PluginName}] 写入启动器设置失败：{Key}")
+            Return False
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' 判断某个启动器全局设置项是否存在且插件可以读写。加密设置项对插件视为不存在。
+    ''' </summary>
+    Public Function HasLauncherSetting(Key As String) As Boolean
+        If String.IsNullOrWhiteSpace(Key) Then Return False
+        Try
+            Dim Entry As Settings.Setting = Nothing
+            Return Settings.Entries.TryGetValue(Key, Entry) AndAlso Not Entry.Encrypted
+        Catch ex As Exception
+            Logger.Warn(ex, $"[插件 {PluginName}] 查询启动器设置失败：{Key}")
+            Return False
+        End Try
+    End Function
+
+    Private Shared Function LuaSafeText(Value As Object) As String
+        If Value Is Nothing Then Return ""
+        If TypeOf Value Is Boolean Then Return If(DirectCast(Value, Boolean), "true", "false")
+        If LuaUtils.IsNumber(Value) Then Return LuaUtils.ToDisplayString(Value)
+        Return Value.ToString()
+    End Function
+
+    ''' <summary>
+    ''' 把插件传入的字符串转换成设置项原本的类型，避免写入后启动器读取时类型不符。
+    ''' 加密设置项、注册表设置项与版本独立设置项都拒绝写入，插件只能修改普通全局设置。
+    ''' </summary>
+    Private Shared Function ConvertSettingValue(Key As String, Value As String) As Object
+        Dim Entry As Settings.Setting = Nothing
+        If Not Settings.Entries.TryGetValue(Key, Entry) Then Throw New KeyNotFoundException("未找到设置项：" & Key)
+        If Entry.Encrypted Then Throw New InvalidOperationException("禁止写入加密设置项：" & Key)
+        If Entry.Source <> Settings.Sources.Normal Then Throw New InvalidOperationException("只能写入普通全局设置项：" & Key)
+        Dim Raw As String = If(Value, "").Trim()
+        If Entry.Type Is Nothing OrElse Entry.Type Is GetType(String) Then Return Value
+        If Entry.Type Is GetType(Boolean) Then
+            Select Case Raw.ToLowerInvariant()
+                Case "1", "true", "yes", "on"
+                    Return True
+                Case Else
+                    Return False
+            End Select
+        End If
+        If Raw.Length = 0 Then Return Convert.ChangeType(0, Entry.Type, Globalization.CultureInfo.InvariantCulture)
+        Return Convert.ChangeType(Raw, Entry.Type, Globalization.CultureInfo.InvariantCulture)
+    End Function
+
+#End Region
+
+#Region "文件系统"
+
+    ''' <summary>
+    ''' 把相对路径解析为插件数据文件夹内的绝对路径。路径越出插件文件夹时抛出异常。
+    ''' </summary>
+    Public Function GetPluginPath(RelativePath As String) As String
+        Dim Base As String = PluginFolder
+        If String.IsNullOrWhiteSpace(Base) Then Throw New Exception("插件数据文件夹不可用")
+        '比较时必须带结尾分隔符，否则 ..\同前缀目录 会绕过前缀检查
+        Dim Root As String = Path.GetFullPath(Base).TrimEnd("\"c) & "\"c
+        If String.IsNullOrWhiteSpace(RelativePath) Then Return Root.TrimEnd("\"c)
+        Dim Full As String = Path.GetFullPath(Path.Combine(Root, RelativePath.Replace("/"c, "\"c)))
+        If Not Full.StartsWith(Root, StringComparison.OrdinalIgnoreCase) Then
+            Throw New Exception("路径超出插件数据文件夹：" & RelativePath)
+        End If
+        Return Full
+    End Function
+
+    ''' <summary>
+    ''' 判断插件数据文件夹内是否存在指定文件。
+    ''' </summary>
+    Public Function FileExists(RelativePath As String) As Boolean
+        Try
+            Return File.Exists(GetPluginPath(RelativePath))
+        Catch ex As Exception
+            Logger.Warn(ex, $"[插件 {PluginName}] 判断文件存在失败：{RelativePath}")
+            Return False
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' 读取插件数据文件夹内的文本文件。文件不存在或过大时返回 Nothing。
+    ''' </summary>
+    Public Function ReadTextFile(RelativePath As String) As String
+        Try
+            Dim Full As String = GetPluginPath(RelativePath)
+            If Not File.Exists(Full) Then Return Nothing
+            If New FileInfo(Full).Length > 4194304 Then
+                Throw New Exception("文件超过 4 MB，拒绝读取：" & RelativePath)
+            End If
+            Return File.ReadAllText(Full, Text.Encoding.UTF8)
+        Catch ex As Exception
+            Logger.Warn(ex, $"[插件 {PluginName}] 读取文件失败：{RelativePath}")
+            Return Nothing
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' 把文本写入插件数据文件夹内的文件，必要时自动创建上级文件夹。成功返回 True。
+    ''' </summary>
+    Public Function WriteTextFile(RelativePath As String, Content As String) As Boolean
+        Try
+            Dim Full As String = GetPluginPath(RelativePath)
+            DirectoryUtils.Create(Path.GetDirectoryName(Full))
+            FileUtils.WriteAtomic(Full, If(Content, ""))
+            Return True
+        Catch ex As Exception
+            Logger.Warn(ex, $"[插件 {PluginName}] 写入文件失败：{RelativePath}")
+            Return False
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' 删除插件数据文件夹内的文件。文件不存在时返回 False。
+    ''' </summary>
+    Public Function DeleteFile(RelativePath As String) As Boolean
+        Try
+            Dim Full As String = GetPluginPath(RelativePath)
+            If Not File.Exists(Full) Then Return False
+            File.Delete(Full)
+            Return True
+        Catch ex As Exception
+            Logger.Warn(ex, $"[插件 {PluginName}] 删除文件失败：{RelativePath}")
+            Return False
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' 列出插件数据文件夹内某个子文件夹下的文件名，返回相对于该子文件夹的名称。
+    ''' </summary>
+    Public Function ListFiles(Optional RelativePath As String = "") As String()
+        Try
+            Dim Full As String = GetPluginPath(RelativePath)
+            If Not Directory.Exists(Full) Then Return New String() {}
+            Return Directory.GetFiles(Full).Select(Function(f) Path.GetFileName(f)).ToArray()
+        Catch ex As Exception
+            Logger.Warn(ex, $"[插件 {PluginName}] 列出文件失败：{RelativePath}")
+            Return New String() {}
+        End Try
+    End Function
+
+#End Region
+
+#Region "启动器状态"
+
+    ''' <summary>
+    ''' 当前是否有正在运行的 Minecraft。
+    ''' </summary>
+    Public ReadOnly Property IsGameRunning As Boolean
+        Get
+            Return HasRunningMinecraft
+        End Get
+    End Property
+    ''' <summary>
+    ''' 当前游戏状态：loading、running、crashed、ended、canceled，没有游戏时为 none。
+    ''' </summary>
+    Public ReadOnly Property GameState As String
+        Get
+            If McLaunchWatcher Is Nothing Then Return "none"
+            Return LCase(McLaunchWatcher.State.ToString())
+        End Get
+    End Property
+    ''' <summary>
+    ''' 启动器当前的版本号。
+    ''' </summary>
+    Public ReadOnly Property LauncherVersion As String
+        Get
+            Return VersionDisplay
+        End Get
+    End Property
+    ''' <summary>
+    ''' 当前主页面的编号，对应 FormMain.PageType。主窗口尚未创建时为 -1。
+    ''' </summary>
+    Public ReadOnly Property CurrentPageId As Integer
+        Get
+            If FrmMain Is Nothing Then Return -1
+            Return CInt(FrmMain.PageCurrent.Page)
+        End Get
+    End Property
+    ''' <summary>
+    ''' 当前子页面的编号。主页面没有子页面时为 0，主窗口尚未创建或页面尚未切换过时为 -1。
+    ''' 该属性的真实取值会创建侧栏控件，只能在 UI 线程读取，因此非 UI 线程访问时返回最近一次页面切换的缓存值，
+    ''' 避免在持有插件锁时阻塞等待 UI 线程，与 UI 线程上的钩子回调互相锁死。
+    ''' </summary>
+    Public ReadOnly Property CurrentSubPageId As Integer
+        Get
+            If FrmMain Is Nothing Then Return -1
+            If Not RunInUi() Then Return ModPlugin.CachedSubPageId
+            Return CInt(FrmMain.PageCurrentSub)
+        End Get
+    End Property
+
+#End Region
+
     ''' <summary>
     ''' 启动器主窗口。可以直接往其中添加控件，但应避免破坏原有布局。
     ''' </summary>
@@ -445,6 +810,26 @@ Public Class ModPlugin
         Public Plugin As PluginInfo
         Public Handler As Action(Of PluginEventArgs)
     End Class
+
+    '最近一次页面切换的主页面与子页面编号，只在 UI 线程写入，供非 UI 线程的插件查询使用
+    Private Shared _CachedPageId As Integer = -1
+    Private Shared _CachedSubPageId As Integer = -1
+    ''' <summary>
+    ''' 最近一次页面切换的主页面编号。尚未切换过任何页面时为 -1。
+    ''' </summary>
+    Friend Shared ReadOnly Property CachedPageId As Integer
+        Get
+            Return _CachedPageId
+        End Get
+    End Property
+    ''' <summary>
+    ''' 最近一次页面切换的子页面编号。尚未切换过任何页面时为 -1。
+    ''' </summary>
+    Friend Shared ReadOnly Property CachedSubPageId As Integer
+        Get
+            Return _CachedSubPageId
+        End Get
+    End Property
 
     ''' <summary>
     ''' 插件内部出错不应弹出要求反馈的弹窗，统一记录为轻量提示。
@@ -846,6 +1231,15 @@ Public Class ModPlugin
     ''' 触发钩子。任一处理出错都不会影响其他处理与主程序。
     ''' </summary>
     Public Shared Sub RaiseHook(Hook As PluginHook, Optional Data As Object = Nothing, Optional Page As MyPageRight = Nothing, Optional SubType As Integer = -1)
+        '页面切换钩子一定在 UI 线程触发，顺手记录当前页面编号，供非 UI 线程查询
+        If Hook = PluginHook.PageChanged Then
+            Try
+                _CachedPageId = CInt(Data)
+                _CachedSubPageId = SubType
+            Catch ex As Exception
+                Logger.Warn(ex, "记录当前页面编号失败")
+            End Try
+        End If
         Dim List As List(Of HookEntry) = Nothing
         If Not Hooks.TryGetValue(Hook, List) OrElse List.Count = 0 Then Return
         Dim Args As New PluginEventArgs(Hook, Data, Page, SubType)

@@ -384,6 +384,12 @@ Public Module ModWatcher
         Private Sub Crashed()
             If State = MinecraftState.Crashed OrElse State = MinecraftState.Ended Then Return
             State = MinecraftState.Crashed
+            '通知插件游戏已崩溃
+            Try
+                ModPlugin.RaiseHook(PluginHook.GameCrashed, Instance.Name)
+            Catch ex As Exception
+                Logger.Warn(ex, "触发游戏崩溃钩子失败")
+            End Try
             '崩溃分析
             WatcherLog("Minecraft 已崩溃，将在 2 秒后开始崩溃分析", LogLevel.Error)
             Hint("检测到 Minecraft 出现错误，错误分析已开始……", HintType.Red)
