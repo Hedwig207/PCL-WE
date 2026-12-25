@@ -1,6 +1,8 @@
 '由于包含加解密等安全信息，本文件中的部分代码已被删除
 
 Imports System.Text.RegularExpressions
+Imports System.Windows.Shapes
+Imports System.Windows.Media.Animation
 
 Friend Module ModSecret
 
@@ -126,19 +128,24 @@ Friend Module ModSecret
 
     Public Sub ThemeRefresh(Optional NewTheme As Integer = -1)
         Try
-            ' WCL: 允许重复刷新（用于实时调整HSL参数）
-            ' If ThemeNow = NewTheme AndAlso NewTheme >= 0 Then Return
+            ' 同一次切换里 RadioLauncherTheme 的 Changed 与 UiLauncherTheme 的 OnChanged 会各触发一次刷新，
+            ' 重复应用整套主题（含磨砂玻璃染色）会让界面卡顿近一秒，这里直接跳过第二次
+            Dim IsReapply As Boolean = NewTheme >= 0 AndAlso NewTheme = ThemeNow
             If NewTheme >= 0 Then ThemeNow = NewTheme
+            If IsReapply Then Return
 
             ' WCL: 从Settings读取最新的HSL参数（关键修复！）
-            ColorHue = Settings.Get(Of Integer)("UiLauncherHue")
-            ColorSat = Settings.Get(Of Integer)("UiLauncherSat")
-            ColorLightAdjust = Settings.Get(Of Integer)("UiLauncherLight")
+            ' 预设主题会覆盖这些值，只有自定义（14）与启动时的初始刷新（-1）才需要读取设置
+            If ThemeNow = 14 OrElse ThemeNow < 0 Then
+                ColorHue = Settings.Get(Of Integer)("UiLauncherHue")
+                ColorSat = Settings.Get(Of Integer)("UiLauncherSat")
+                ColorLightAdjust = Settings.Get(Of Integer)("UiLauncherLight")
+            End If
             ' WCL: 读取顶栏渐变色差（UiLauncherDelta 以 90 为中性点，转换为 ±90 的色偏差值）
             ColorHueTopbarDelta = Settings.Get(Of Integer)("UiLauncherDelta") - 90
 
             ' WCL: 完整的主题预设（覆盖Settings中的默认值）
-            Select Case NewTheme
+            Select Case ThemeNow
                 Case 0  ' 龙猫蓝 → 海洋蓝
                     ColorHue = 212 : ColorSat = 75 : ColorLightAdjust = 10
                 Case 1  ' 甜柠青 → 青绿色
@@ -168,13 +175,16 @@ Friend Module ModSecret
                 Case 13 ' 欧皇彩 → 金橙色
                     ColorHue = 35 : ColorSat = 82 : ColorLightAdjust = 5
                 Case 14 ' 自定义 → 使用滑块当前值，不覆盖
+                Case 15 ' 圣诞彩 → 松针绿为主色，顶栏红金相间的圣诞缎带
+                    ColorHue = 145 : ColorSat = 52 : ColorLightAdjust = 0
+                Case 16 ' 雪夜 → 靛蓝夜空，顶栏被极光染成紫色
+                    ColorHue = 226 : ColorSat = 46 : ColorLightAdjust = 0
             End Select
-            ' WCL: 把预设的具体取值写回设置，否则后续刷新（NewTheme = -1）会退回设置里的默认值，导致整条亮度轴被抬高
-            If NewTheme >= 0 AndAlso NewTheme <= 13 Then
-                Settings.Set("UiLauncherHue", ColorHue)
-                Settings.Set("UiLauncherSat", ColorSat)
-                Settings.Set("UiLauncherLight", ColorLightAdjust)
-            End If
+            ' 圣诞彩的顶栏渐变在任何刷新下都要保持，避免被设置里的默认色差覆盖
+            ' 相对松针绿(145)：356 圣诞红、40 圣诞金，形成红 → 金 → 红的缎带
+            If ThemeNow = 15 Then ColorHueTopbarDelta = New Integer() {211, -105, 211}
+            ' 雪夜的顶栏是靛蓝(226)向紫罗兰偏移，像一层被极光染过的天幕
+            If ThemeNow = 16 Then ColorHueTopbarDelta = New Integer() {0, 36, 0}
 
             Color1 = New MyColor().FromHSL2(ColorHue, ColorSat * 0.2, 25 + ColorLightAdjust * 0.3)
             Color2 = New MyColor().FromHSL2(ColorHue, ColorSat, 45 + ColorLightAdjust)
@@ -277,10 +287,22 @@ Friend Module ModSecret
                 Brush.GradientStops.Add(New GradientStop With {.Offset = 0.5, .Color = New MyColor().FromHSL2(ColorHue + Deltas(1), ColorSat * 0.18, 27)})
                 Brush.GradientStops.Add(New GradientStop With {.Offset = 1, .Color = New MyColor().FromHSL2(ColorHue + Deltas(2), ColorSat * 0.22, 20)})
             Else
-                Dim TitleLight As Integer = 48
-                Brush.GradientStops.Add(New GradientStop With {.Offset = 0, .Color = New MyColor().FromHSL2(ColorHue + Deltas(0), ColorSat, TitleLight + ColorLightAdjust)})
-                Brush.GradientStops.Add(New GradientStop With {.Offset = 0.5, .Color = New MyColor().FromHSL2(ColorHue + Deltas(1), ColorSat, TitleLight + 6 + ColorLightAdjust)})
-                Brush.GradientStops.Add(New GradientStop With {.Offset = 1, .Color = New MyColor().FromHSL2(ColorHue + Deltas(2), ColorSat, TitleLight + ColorLightAdjust)})
+                If ThemeNow = 15 Then
+                    '圣诞彩：红 → 金 → 红，像系在圣诞树上的缎带
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 0, .Color = New MyColor().FromHSL2(356, 70, 46)})
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 0.5, .Color = New MyColor().FromHSL2(42, 80, 58)})
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 1, .Color = New MyColor().FromHSL2(356, 70, 46)})
+                ElseIf ThemeNow = 16 Then
+                    '雪夜：靛蓝 → 极光紫 → 靛蓝，像冬夜里被极光染过的天幕
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 0, .Color = New MyColor().FromHSL2(226, 55, 30)})
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 0.5, .Color = New MyColor().FromHSL2(268, 58, 42)})
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 1, .Color = New MyColor().FromHSL2(226, 55, 30)})
+                Else
+                    Dim TitleLight As Integer = 48
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 0, .Color = New MyColor().FromHSL2(ColorHue + Deltas(0), ColorSat, TitleLight + ColorLightAdjust)})
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 0.5, .Color = New MyColor().FromHSL2(ColorHue + Deltas(1), ColorSat, TitleLight + 6 + ColorLightAdjust)})
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 1, .Color = New MyColor().FromHSL2(ColorHue + Deltas(2), ColorSat, TitleLight + ColorLightAdjust)})
+                End If
             End If
             FrmMain.PanTitle.Background = Brush
             FrmMain.PanTitle.Background.Freeze()
@@ -288,9 +310,22 @@ Friend Module ModSecret
             If Settings.Get(Of Boolean)("UiBackgroundColorful") Then
                 Dim PageLight As Integer = If(Dark, 14, 91)
                 Brush = New LinearGradientBrush With {.EndPoint = New Point(0.1, 1), .StartPoint = New Point(0.9, 0)}
-                Brush.GradientStops.Add(New GradientStop With {.Offset = -0.1, .Color = New MyColor().FromHSL2(ColorHue - 15, ColorSat * 0.8, PageLight)})
-                Brush.GradientStops.Add(New GradientStop With {.Offset = 0.4, .Color = New MyColor().FromHSL2(ColorHue, ColorSat * 0.8, PageLight)})
-                Brush.GradientStops.Add(New GradientStop With {.Offset = 1.1, .Color = New MyColor().FromHSL2(ColorHue + 15, ColorSat * 0.8, PageLight)})
+                If ThemeNow = 15 Then
+                    '圣诞彩：背景换成低饱和的松针绿，与红金顶栏形成对比，像雪地里的圣诞树
+                    Dim PageHue As Integer = 145
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = -0.1, .Color = New MyColor().FromHSL2(PageHue - 12, ColorSat * 0.28, PageLight)})
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 0.4, .Color = New MyColor().FromHSL2(PageHue, ColorSat * 0.24, PageLight)})
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 1.1, .Color = New MyColor().FromHSL2(PageHue + 12, ColorSat * 0.28, PageLight)})
+                ElseIf ThemeNow = 16 Then
+                    '雪夜：夜空靛蓝向下慢慢过渡到积雪的浅蓝，像冬夜的原野
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = -0.1, .Color = New MyColor().FromHSL2(232, ColorSat * 0.5, PageLight - 2)})
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 0.4, .Color = New MyColor().FromHSL2(226, ColorSat * 0.3, PageLight)})
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 1.1, .Color = New MyColor().FromHSL2(208, ColorSat * 0.4, PageLight + 2)})
+                Else
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = -0.1, .Color = New MyColor().FromHSL2(ColorHue - 15, ColorSat * 0.8, PageLight)})
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 0.4, .Color = New MyColor().FromHSL2(ColorHue, ColorSat * 0.8, PageLight)})
+                    Brush.GradientStops.Add(New GradientStop With {.Offset = 1.1, .Color = New MyColor().FromHSL2(ColorHue + 15, ColorSat * 0.8, PageLight)})
+                End If
                 FrmMain.PanForm.Background = Brush
             Else
                 FrmMain.PanForm.Background = If(Dark, New MyColor(22, 25, 31), New MyColor(245, 245, 245))
@@ -298,6 +333,8 @@ Friend Module ModSecret
             FrmMain.PanForm.Background.Freeze()
             '磨砂玻璃染色
             ModGlass.ApplyThemeTint()
+            '圣诞彩：让雪花在界面上飘起来，换回别的主题时自动收起
+            ChristmasSnowRefresh()
         End Sub)
     End Sub
     Friend Sub ThemeCheckAll(EffectSetup As Boolean)
@@ -308,6 +345,271 @@ Friend Module ModSecret
     Friend Function ThemeUnlock(Id As Integer, Optional ShowDoubleHint As Boolean = True, Optional UnlockHint As String = Nothing) As Boolean
         Return True
     End Function
+
+#End Region
+
+#Region "圣诞彩蛋"
+
+    ''' <summary>
+    ''' 圣诞彩蛋的开放窗口：只有 2026 年 12 月 24 日与 25 日（本地时间）才可能解锁。
+    ''' 窗口之外，圣诞彩既无法获取，也不会被回收。
+    ''' </summary>
+    Friend Function IsChristmasDay() As Boolean
+        Return IsChristmasDay(Date.Now)
+    End Function
+    Friend Function IsChristmasDay(Moment As Date) As Boolean
+#If RELEASE Then
+        Return Moment.Year = 2026 AndAlso Moment.Month = 12 AndAlso (Moment.Day = 24 OrElse Moment.Day = 25)
+#Else
+        '非正式版不限制日期，方便在圣诞节之前预览、测试圣诞彩蛋
+        Return True
+#End If
+    End Function
+
+    ''' <summary>
+    ''' 是否已经解锁圣诞隐藏主题「圣诞彩」。一旦解锁就永久保留。
+    ''' </summary>
+    Friend ReadOnly Property ChristmasThemeUnlocked As Boolean
+        Get
+            Try
+                Return Settings.Get(Of Boolean)("SystemChristmasTheme")
+            Catch ex As Exception
+                Return False
+            End Try
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 游戏启动成功时调用：若正处于圣诞窗口（12 月 24 日或 25 日）且尚未解锁，则永久解锁「圣诞彩」。
+    ''' 圣诞节过后调用不会做任何事，因此彩蛋无法在窗口之外被获取。
+    ''' </summary>
+    Friend Sub ChristmasCheckOnGameStart()
+        Try
+            If ChristmasThemeUnlocked Then Return
+            If Not IsChristmasDay() Then Return
+            Settings.Set("SystemChristmasTheme", True)
+            Logger.Info("[圣诞] 圣诞窗口内启动游戏，已解锁隐藏主题「圣诞彩」")
+            '用非阻塞提示代替弹窗，避免在游戏启动过程中阻塞界面
+            RunInUi(
+            Sub()
+                PageSetupUI.ChristmasThemeRefreshUI()
+                Hint("圣诞快乐！隐藏主题「圣诞彩」已解锁，快去「设置 → 个性化」换上它吧~", HintType.Green)
+            End Sub)
+        Catch ex As Exception
+            Logger.Warn(ex, "检查圣诞彩蛋失败")
+        End Try
+    End Sub
+
+    ''' <summary>
+    ''' 启动器启动时调用：圣诞窗口内给出一次暗示，让玩家有机会发现这个彩蛋。
+    ''' </summary>
+    Friend Sub ChristmasHintOnStartup()
+        Try
+            If Not IsChristmasDay() Then Return
+            If ChristmasGiftAvailable Then
+                '礼物圆钮还摆在右下角时优先提醒它，顺带提一句游戏的惊喜
+                Hint("圣诞快乐！右下角多了一个礼物小圆钮，点开看看；听说今天启动一次游戏也会有好东西~", HintType.Green)
+                Return
+            End If
+            If ChristmasThemeUnlocked Then
+                Hint("圣诞快乐！今天玩得开心~", HintType.Green)
+                Return
+            End If
+            If Settings.Get(Of Boolean)("SystemChristmasHinted") Then Return
+            Settings.Set("SystemChristmasHinted", True)
+            Hint("圣诞快乐！听说今天启动一次游戏，会有惊喜……", HintType.Green)
+        Catch ex As Exception
+            Logger.Warn(ex, "显示圣诞提示失败")
+        End Try
+    End Sub
+
+#Region "圣诞飘雪"
+
+    Private ChristmasSnowHost As Canvas
+    Private ReadOnly ChristmasSnowFlakes As New List(Of Ellipse)
+    '雪花用 TranslateTransform 移动：只重绘不重排，比改 Canvas.Left/Top 省得多
+    Private ReadOnly ChristmasSnowTransform As New List(Of TranslateTransform)
+    Private ReadOnly ChristmasSnowX As New List(Of Double)
+    Private ReadOnly ChristmasSnowY As New List(Of Double)
+    Private ReadOnly ChristmasSnowSpeed As New List(Of Double)
+    Private ReadOnly ChristmasSnowSway As New List(Of Double)
+    Private ChristmasSnowTimer As System.Windows.Threading.DispatcherTimer
+    Private ReadOnly ChristmasSnowRand As New Random
+
+    ''' <summary>
+    ''' 仅在「圣诞彩」生效时让主界面飘雪，换回别的主题会自动收起，避免常驻开销。
+    ''' </summary>
+    Friend Sub ChristmasSnowRefresh()
+        RunInUi(
+        Sub()
+            If FrmMain Is Nothing OrElse Not FrmMain.IsLoaded Then Return
+            If ThemeNow = 15 OrElse ThemeNow = 16 Then ChristmasSnowStart() Else ChristmasSnowStop()
+        End Sub)
+    End Sub
+
+    Private Sub ChristmasSnowStart()
+        If ChristmasSnowTimer IsNot Nothing Then Return
+        '雪花铺在内容层之上、不参与命中测试，因此不会挡住任何按钮
+        Dim Host As New Canvas With {.IsHitTestVisible = False, .ClipToBounds = True}
+        Grid.SetRow(Host, 1)
+        FrmMain.PanForm.Children.Add(Host)
+        ChristmasSnowHost = Host
+        ChristmasSnowFlakes.Clear()
+        ChristmasSnowTransform.Clear()
+        ChristmasSnowX.Clear()
+        ChristmasSnowY.Clear()
+        ChristmasSnowSpeed.Clear()
+        ChristmasSnowSway.Clear()
+        For i = 1 To 26
+            Dim Size As Double = 2 + ChristmasSnowRand.NextDouble() * 3.5
+            Dim Flake As New Ellipse With {
+                .Width = Size,
+                .Height = Size,
+                .Fill = New SolidColorBrush(Colors.White),
+                .Stroke = New SolidColorBrush(Color.FromArgb(58, 96, 132, 170)),
+                .StrokeThickness = 0.8,
+                .Opacity = 0.32 + ChristmasSnowRand.NextDouble() * 0.5
+            }
+            Dim Offset As New TranslateTransform
+            Flake.RenderTransform = Offset
+            Host.Children.Add(Flake)
+            ChristmasSnowFlakes.Add(Flake)
+            ChristmasSnowTransform.Add(Offset)
+            ChristmasSnowX.Add(0)
+            ChristmasSnowY.Add(0)
+            ChristmasSnowSpeed.Add(0.35 + ChristmasSnowRand.NextDouble() * 1.1)
+            ChristmasSnowSway.Add(ChristmasSnowRand.NextDouble() * Math.PI * 2)
+        Next
+        AddHandler Host.SizeChanged, Sub(s, e) ChristmasSnowLayout()
+        ChristmasSnowLayout()
+        ChristmasSnowTimer = New System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Render) With {.Interval = New TimeSpan(0, 0, 0, 0, 40)}
+        AddHandler ChristmasSnowTimer.Tick, AddressOf ChristmasSnowTick
+        ChristmasSnowTimer.Start()
+    End Sub
+
+    Private Sub ChristmasSnowLayout()
+        If ChristmasSnowHost Is Nothing Then Return
+        Dim W As Double = ChristmasSnowHost.ActualWidth
+        Dim H As Double = ChristmasSnowHost.ActualHeight
+        If W <= 0 OrElse H <= 0 Then Return
+        For i = 0 To ChristmasSnowFlakes.Count - 1
+            If ChristmasSnowY(i) <= 0 Then
+                '初始或尺寸刚变化时重新散开，之后只做循环飘落
+                ChristmasSnowX(i) = ChristmasSnowRand.NextDouble() * W
+                ChristmasSnowY(i) = ChristmasSnowRand.NextDouble() * H
+            ElseIf ChristmasSnowX(i) > W Then
+                ChristmasSnowX(i) = ChristmasSnowRand.NextDouble() * W
+            End If
+            ChristmasSnowTransform(i).X = ChristmasSnowX(i)
+            ChristmasSnowTransform(i).Y = ChristmasSnowY(i)
+        Next
+    End Sub
+
+    Private Sub ChristmasSnowTick(sender As Object, e As EventArgs)
+        If ChristmasSnowHost Is Nothing Then Return
+        Dim W As Double = ChristmasSnowHost.ActualWidth
+        Dim H As Double = ChristmasSnowHost.ActualHeight
+        If W <= 0 OrElse H <= 0 Then Return
+        For i = 0 To ChristmasSnowFlakes.Count - 1
+            ChristmasSnowSway(i) += 0.05
+            Dim X As Double = ChristmasSnowX(i) + Math.Sin(ChristmasSnowSway(i)) * 0.5
+            Dim Y As Double = ChristmasSnowY(i) + ChristmasSnowSpeed(i)
+            If Y > H + 6 Then
+                Y = -6
+                X = ChristmasSnowRand.NextDouble() * W
+            End If
+            If X < -6 Then X = W + 6
+            If X > W + 6 Then X = -6
+            ChristmasSnowX(i) = X
+            ChristmasSnowY(i) = Y
+            ChristmasSnowTransform(i).X = X
+            ChristmasSnowTransform(i).Y = Y
+        Next
+    End Sub
+
+    Private Sub ChristmasSnowStop()
+        If ChristmasSnowTimer IsNot Nothing Then
+            ChristmasSnowTimer.Stop()
+            RemoveHandler ChristmasSnowTimer.Tick, AddressOf ChristmasSnowTick
+            ChristmasSnowTimer = Nothing
+        End If
+        If ChristmasSnowHost IsNot Nothing Then
+            If FrmMain IsNot Nothing Then FrmMain.PanForm.Children.Remove(ChristmasSnowHost)
+            ChristmasSnowHost = Nothing
+        End If
+        ChristmasSnowFlakes.Clear()
+        ChristmasSnowX.Clear()
+        ChristmasSnowY.Clear()
+        ChristmasSnowSpeed.Clear()
+        ChristmasSnowSway.Clear()
+        ChristmasSnowTransform.Clear()
+    End Sub
+
+#End Region
+
+#Region "圣诞礼物"
+
+    ''' <summary>
+    ''' 是否已经拆开过圣诞礼物盒。一旦拆开，隐藏主题「雪夜」就永久保留。
+    ''' </summary>
+    Friend ReadOnly Property ChristmasGiftThemeUnlocked As Boolean
+        Get
+            Try
+                Return Settings.Get(Of Boolean)("SystemChristmasGift")
+            Catch ex As Exception
+                Return False
+            End Try
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 礼物盒是否还在等你去拆：只有圣诞窗口内、且尚未拆开时才会出现。
+    ''' </summary>
+    Friend ReadOnly Property ChristmasGiftAvailable As Boolean
+        Get
+            Return IsChristmasDay() AndAlso Not ChristmasGiftThemeUnlocked
+        End Get
+    End Property
+
+    ''' <summary>
+    ''' 按当前状态在右下角摆出或收起礼物圆钮。
+    ''' </summary>
+    Friend Sub ChristmasGiftRefresh()
+        RunInUi(
+        Sub()
+            If FrmMain Is Nothing OrElse Not FrmMain.IsLoaded Then Return
+            If FrmMain.BtnExtraChristmasGift Is Nothing Then Return
+            '复用唱片机那种右下角小圆钮：显示与收起都带缩放动画，和其它附加按钮完全一致
+            FrmMain.BtnExtraChristmasGift.Show = ChristmasGiftAvailable
+        End Sub)
+    End Sub
+
+    ''' <summary>
+    ''' 拆开礼物：永久解锁隐藏主题「雪夜」，并询问是否马上换上。
+    ''' </summary>
+    Friend Sub ChristmasGiftOpen()
+        Try
+            If Not ChristmasGiftAvailable Then Return
+            '先落盘再弹窗，免得中途关掉启动器把礼物弄丢
+            Settings.Set("SystemChristmasGift", True)
+            Logger.Info("[圣诞] 拆开了礼物按钮，已永久解锁隐藏主题「雪夜」")
+            '拆开后立刻收起圆钮，同时让「彩蛋」一行出现「雪夜」
+            ChristmasGiftRefresh()
+            PageSetupUI.ChristmasThemeRefreshUI()
+            Dim Result As Integer = MyMsgBox("你点开了一枚挂着小蝴蝶结的礼物圆钮。" & vbCrLf & vbCrLf &
+                                            "里面是一枚「雪夜」徽章：靛蓝的夜空、被极光染紫的顶栏，还附赠一场落不完的雪。" & vbCrLf &
+                                            "它已经永久留在「设置 → 个性化 → 彩蛋」里，随时都能换上。" & vbCrLf & vbCrLf &
+                                            "圣诞快乐！", "圣诞礼物", "换上新主题", "收下")
+            If Result <> 1 Then Return
+            '设置项自带 OnChanged，写入后会连同顶栏、背景与飘雪一起刷新
+            Settings.Set("UiLauncherTheme", 16)
+            Hint("已换上「雪夜」主题，慢慢看雪吧~", HintType.Green)
+        Catch ex As Exception
+            Logger.Warn(ex, "拆开圣诞礼物失败")
+        End Try
+    End Sub
+
+#End Region
 
 #End Region
 

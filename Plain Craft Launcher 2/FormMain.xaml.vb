@@ -1,4 +1,4 @@
-﻿Imports System.ComponentModel
+Imports System.ComponentModel
 Imports System.Windows.Interop
 
 Public Class FormMain
@@ -256,6 +256,12 @@ Public Class FormMain
             End If
         End If
         'PCL WE 专属更新日志（内测版与正式版都展示）
+        If LastVersion < 424 Then 'WCL Christmas-2026
+            FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "新增：圣诞隐藏主题「圣诞彩」！在 2026 年 12 月 24 日或 25 日启动一次游戏即可永久解锁，顶栏是红金相间的圣诞缎带，界面主色与背景则是雪地般的松针绿，圣诞节之后便再也无法获取"))
+            FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "新增：圣诞礼物！12 月 24 日与 25 日启动器右下角会多出一个小圆礼物按钮，点开即可永久解锁隐藏主题「雪夜」——靛蓝的夜空、被极光染紫的顶栏，还附赠一场落不完的雪"))
+            FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "新增：圣诞节当天启动器会飘出一句节日问候，提示你今天有惊喜可以找"))
+            FeatureList.Add(New KeyValuePair(Of Integer, String)(3, "新增：解锁「圣诞彩」时会弹出提示，之后它会一直留在「个性化 → 主题」的最下方"))
+        End If
         If LastVersion < 420 Then 'WCL beta1.3-intest
             FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "新增：衣橱！顶部导航栏新增独立页面，接入 LittleSkin 公开皮肤库，可预览、搜索、筛选社区上传的皮肤，一键设为离线皮肤"))
             FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "新增：衣橱支持按 Steve / Alex / 披风筛选，并可按「最新」或「最热」排序、翻页浏览"))
@@ -394,6 +400,10 @@ Public Class FormMain
         PageSetupUI.BackgroundRefresh(False, True)
         ModGlass.StartDayNightWatch()
         MusicRefreshPlay(False, True)
+        '若上次退出时正使用圣诞彩，重新飘起雪花
+        ChristmasSnowRefresh()
+        '圣诞窗口内且礼物还没拆开，就在右下角摆出礼物圆钮
+        ChristmasGiftRefresh()
         '扩展按钮
         BtnExtraDownload.ShowCheck = AddressOf BtnExtraDownload_ShowCheck
         BtnExtraBack.ShowCheck = AddressOf BtnExtraBack_ShowCheck
@@ -413,6 +423,9 @@ Public Class FormMain
         End Try
         BtnExtraJukebox.CanRightClick = True
         BtnExtraJukebox.Show = True
+        '圣诞礼物圆钮：图标用内置矢量兜底，显示与否交给 ChristmasGiftRefresh 按日期判断
+        BtnExtraChristmasGift.Logo = Logo.IconGift
+        BtnExtraChristmasGift.LogoScale = 0.9
         '素材缺失时后台自动从仓库下载，成功后重扫唱片列表并刷新按钮图标；全程静默，不阻塞也不影响启动
         If Not JukeboxHasContent() Then
             Dim JukeboxNotify As Action = Sub()
@@ -561,6 +574,8 @@ Public Class FormMain
             End If
             '检查并迁移磁盘上的 Minecraft 文件夹与旧 PCL 配置（检测弹窗始终置于最后一个）
             ModMigration.ScanAndMigrate()
+            '圣诞彩蛋：圣诞窗口内给出一次提示
+            ChristmasHintOnStartup()
             '启动时自动检查更新（依据设置中的更新模式执行，后台线程静默进行）
             UpdateCheckAutomatic()
         End Sub, "初始化", ThreadPriority.Lowest)
@@ -1838,6 +1853,11 @@ Public Class FormMain
     End Sub
     Private Sub BtnExtraJukebox_RightClick(sender As Object, e As MouseButtonEventArgs) Handles BtnExtraJukebox.RightClick
         JukeboxToggle()
+    End Sub
+
+    '圣诞礼物
+    Private Sub BtnExtraChristmasGift_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnExtraChristmasGift.Click
+        ChristmasGiftOpen()
     End Sub
 
     '任务管理

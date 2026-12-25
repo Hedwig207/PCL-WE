@@ -30,6 +30,8 @@ Public Module ModWatcher
         FrmMain.BtnExtraShutdown.ShowRefresh()
         '自动录屏
         ModScreenRecorder.OnMinecraftStart()
+        '圣诞彩蛋：圣诞窗口（12 月 24、25 日）启动游戏解锁隐藏主题
+        ChristmasCheckOnGameStart()
         '插件钩子
         ModPlugin.RaiseHook(PluginHook.GameStarted, GetRunningInstanceName())
     End Sub

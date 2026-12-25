@@ -53,5 +53,5 @@ Imports System.Runtime.InteropServices
 
 <Assembly: AssemblyVersion("1.4.0.0")>
 <Assembly: AssemblyFileVersion("1.4.0.0")>
-<Assembly: AssemblyInformationalVersion("beta1.4-pre_3-intest")>
+<Assembly: AssemblyInformationalVersion("Christmas-2026")>
 <Assembly: NeutralResourcesLanguage("")>

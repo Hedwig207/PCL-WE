@@ -1,6 +1,6 @@
 # WCL 插件 API 文档
 
-> 适用版本：WCL（PCL WE）插件系统 v1.3（beta1.4-pre_3-intest）
+> 适用版本：WCL（PCL WE）插件系统 v1.3（Christmas-2026）
 > 实现位置：[ModPlugin.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPlugin.vb)、[ModPluginPackage.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPluginPackage.vb)、[ModPluginScript.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPluginScript.vb)、[ModLua.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModLua.vb)、[ModPluginLua.vb](file:///f:/Owlbyte/owlbyte/Warm%20Ocean%20Craft%20Luncher/WCL/Plain%20Craft%20Launcher%202/Modules/ModPluginLua.vb)
 > 更新日期：2026-12-23
 

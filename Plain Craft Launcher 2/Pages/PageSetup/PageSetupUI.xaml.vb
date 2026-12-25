@@ -34,6 +34,7 @@ Public Class PageSetupUI
     End Sub
     Public Sub Refresh()
         Try
+            ChristmasThemeRefreshUIInner()
             SettingService.RefreshSettings(Me)
             BackgroundRefresh(False, False)
 
@@ -401,7 +402,7 @@ Refresh:
     End Sub
 
     ' WCL: 统一的主题切换处理（关键修复！）
-    Private Sub Theme_Change(sender As Object, e As RouteEventArgs) Handles RadioLauncherTheme0.Changed, RadioLauncherTheme1.Changed, RadioLauncherTheme2.Changed, RadioLauncherTheme3.Changed, RadioLauncherTheme4.Changed, RadioLauncherTheme5.Changed, RadioLauncherTheme6.Changed, RadioLauncherTheme7.Changed, RadioLauncherTheme8.Changed, RadioLauncherTheme9.Changed, RadioLauncherTheme10.Changed, RadioLauncherTheme11.Changed, RadioLauncherTheme12.Changed, RadioLauncherTheme13.Changed
+    Private Sub Theme_Change(sender As Object, e As RouteEventArgs) Handles RadioLauncherTheme0.Changed, RadioLauncherTheme1.Changed, RadioLauncherTheme2.Changed, RadioLauncherTheme3.Changed, RadioLauncherTheme4.Changed, RadioLauncherTheme5.Changed, RadioLauncherTheme6.Changed, RadioLauncherTheme7.Changed, RadioLauncherTheme8.Changed, RadioLauncherTheme9.Changed, RadioLauncherTheme10.Changed, RadioLauncherTheme11.Changed, RadioLauncherTheme12.Changed, RadioLauncherTheme13.Changed, RadioLauncherTheme15.Changed, RadioLauncherTheme16.Changed
         Dim Radio As MyRadioBox = CType(sender, MyRadioBox)
         If Radio.Checked Then
             ' 根据控件名称提取主题编号（例如 "RadioLauncherTheme3" → 3）
@@ -409,6 +410,27 @@ Refresh:
             Dim ThemeIndex As Integer = Integer.Parse(ThemeName)
             ThemeRefresh(ThemeIndex)
         End If
+    End Sub
+
+    ''' <summary>
+    ''' 刷新「圣诞彩」彩蛋主题选项的显示状态。未解锁时整行隐藏，解锁后永久显示。
+    ''' </summary>
+    Public Shared Sub ChristmasThemeRefreshUI()
+        If FrmSetupUI Is Nothing Then Return
+        FrmSetupUI.ChristmasThemeRefreshUIInner()
+    End Sub
+    Private Sub ChristmasThemeRefreshUIInner()
+        If PanLauncherThemeExtra Is Nothing Then Return
+        '两个彩蛋主题各自独立显示：只让真正解锁的那个出现在「彩蛋」一行
+        Dim ChristmasVisibility As Visibility = If(ChristmasThemeUnlocked, Visibility.Visible, Visibility.Collapsed)
+        Dim GiftVisibility As Visibility = If(ChristmasGiftThemeUnlocked, Visibility.Visible, Visibility.Collapsed)
+        If RadioLauncherTheme15 IsNot Nothing AndAlso RadioLauncherTheme15.Visibility <> ChristmasVisibility Then RadioLauncherTheme15.Visibility = ChristmasVisibility
+        If RadioLauncherTheme16 IsNot Nothing AndAlso RadioLauncherTheme16.Visibility <> GiftVisibility Then RadioLauncherTheme16.Visibility = GiftVisibility
+        Dim RowVisibility As Visibility = If(ChristmasThemeUnlocked OrElse ChristmasGiftThemeUnlocked, Visibility.Visible, Visibility.Collapsed)
+        '整行的显示状态没变就不要触发重新测量，避免反复重排
+        If PanLauncherThemeExtra.Visibility = RowVisibility Then Return
+        PanLauncherThemeExtra.Visibility = RowVisibility
+        CardLauncher.TriggerForceResize()
     End Sub
 
 #Region "功能隐藏"
