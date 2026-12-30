@@ -285,6 +285,9 @@
     <Compile Include="Pages\PageDownload\Resource\PageDownloadResourcePack.xaml.vb">
       <DependentUpon>PageDownloadResourcePack.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Pages\PageDownload\PageDownloadPlugin.xaml.vb">
+      <DependentUpon>PageDownloadPlugin.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Pages\PageDownload\ModDownloadLib.vb" />
     <Compile Include="Pages\PageDownload\Resource\MyResourceItem.xaml.vb">
       <DependentUpon>MyResourceItem.xaml</DependentUpon>
@@ -546,6 +549,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\PageDownload\Resource\PageResource.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Pages\PageDownload\PageDownloadPlugin.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

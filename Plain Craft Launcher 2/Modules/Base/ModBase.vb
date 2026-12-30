@@ -6,16 +6,16 @@ Public Module ModBase
 #Region "声明"
 
     '下列版本信息由更新器自动修改
-    Public Const VersionBaseName As String = "Christmas-2026" '显示用版本名
+    Public Const VersionBaseName As String = "beta1.5-intest" '显示用版本名
     Public Const CommitHash As String = "" 'Commit Hash，由 GitHub Workflow 自动替换
 #If RELEASE THEN
     Public Const VersionCode As Integer = 415 '正式版
 #Else
-    Public Const VersionCode As Integer = 424 '内测版
+    Public Const VersionCode As Integer = 425 '内测版
 #End If
 
     '版本信息
-    Public Const VersionDisplay As String = "Christmas-2026"
+    Public Const VersionDisplay As String = "beta1.5-intest"
 #If DEBUG Then
     Public Const BuildTypeDisplay As String = "内测版"
     Public Const BuildType As BuildTypes = BuildTypes.Debug
