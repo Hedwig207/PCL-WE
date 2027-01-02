@@ -256,7 +256,7 @@ Public Class FormMain
             End If
         End If
         'PCL WE 专属更新日志（内测版与正式版都展示）
-        If LastVersion < 425 Then 'WCL beta1.5-intest
+        If LastVersion < 425 Then 'WCL beta1.4-pre_4-intest
             FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "新增：插件系统！插件可以自带页面、脚本与声明式动作，在不修改启动器本体的情况下改变界面、添加功能，插件出错也不会影响启动器正常运行"))
             FeatureList.Add(New KeyValuePair(Of Integer, String)(5, "新增：下载页「PCL WE 特供 → 插件」独立分页，直接对接社区插件仓库，可浏览、搜索并一键安装社区上传的 .wclp 插件包"))
             FeatureList.Add(New KeyValuePair(Of Integer, String)(4, "新增：「更多 → 插件管理」可查看已加载插件、启用或禁用、重新扫描，并能一键生成可直接运行的示例插件包"))
